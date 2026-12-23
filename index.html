@@ -101,7 +101,7 @@ button,input,select{font:inherit;color:inherit}
 .x:hover{background:var(--soft);color:var(--err)}
 /* sketch paper */
 #modeSeg{grid-auto-flow:row;grid-template-columns:1fr 1fr}
-.papering .stats,.papering .tablecard,.papering .legend,.papering #exportBar,.papering .zoom,.papering .candbox,.papering #warn{display:none}
+.papering .tablecard,.papering .legend,.papering #exportBar,.papering .zoom,.papering .candbox,.papering #warn{display:none}
 @media (max-width:980px){.drawing-first .canvas{order:-1}}
 .drawing.paper{max-height:none;overflow:visible}
 .sheet{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
@@ -139,12 +139,14 @@ button,input,select{font:inherit;color:inherit}
 .empty{font-size:13px;color:var(--muted);text-align:center;padding:16px 8px;border:1px dashed var(--line);border-radius:10px}
 /* results */
 .res{display:grid;gap:14px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
-.stats div{background:var(--card);padding:15px 18px;display:grid;gap:2px}
-.stats b{font:800 23px/1.15 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.stats span{font-size:12px;color:var(--muted)}
+.stats{position:sticky;top:8px;z-index:6;display:grid;grid-template-columns:repeat(8,minmax(0,auto));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(23,60,150,.1)}
+.stats div{background:var(--card);padding:8px 13px;min-width:0}
+.stats b{display:block;font:800 17px/1.25 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.stats span{display:block;font-size:11.5px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stats .hi b{color:var(--accent)}
-@media (max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats .chg{animation:chg 1.1s ease-out}
+@keyframes chg{0%,35%{background:var(--soft)}100%{background:var(--card)}}
+@media (max-width:900px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stats div{padding:6px 9px}.stats b{font-size:15px}.stats span{font-size:11px}}
 .canvas{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:14px;box-shadow:var(--shadow)}
 .cbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
@@ -193,7 +195,7 @@ tfoot td{font-weight:600;border-bottom:0}
 .pt{display:grid;grid-template-columns:22px 1fr 1fr 1fr 26px;gap:5px;align-items:center}
 .pt.sel .n{color:var(--accent)}
 @media (max-width:640px){.name{order:3;flex-basis:100%}.brand{flex:1}.embed .name{order:0}.top .btn:not(.icon){flex:1;padding-inline:10px}
-  .f input,.f select,.mini,.name input{font-size:16px}.canvas,.tablecard{padding:12px}.stats div{padding:12px 14px}.stats b{font-size:20px}.exports{width:100%}.exports .btn{flex:1;padding-inline:8px}}
+  .f input,.f select,.mini,.name input{font-size:16px}.canvas,.tablecard{padding:12px}.exports{width:100%}.exports .btn{flex:1;padding-inline:8px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -209,6 +211,8 @@ tfoot td{font-weight:600;border-bottom:0}
     <button class="btn primary" id="btnSave" type="button">Save</button>
     <button class="btn icon" id="btnTheme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.800A9 9 0 1 1 11.200 3a7 7 0 0 0 9.800 9.800z"/></svg></button>
   </header>
+
+  <div class="stats" id="stats"></div>
 
   <div class="main">
     <aside class="panel">
@@ -305,7 +309,6 @@ tfoot td{font-weight:600;border-bottom:0}
     </aside>
 
     <section class="res">
-      <div class="stats" id="stats"></div>
       <div class="canvas">
         <div class="cbar">
           <div class="legend"><span><i style="width:10px;height:10px;border-radius:50%;background:var(--tree)"></i>Tree</span><span><i style="width:9px;height:9px;background:var(--anchor)"></i>Anchor</span><span><i style="width:3px;height:12px;background:var(--pole)"></i>Pole</span><span><i style="width:18px;height:2px;background:var(--wire)"></i>Trellis wire</span><span><i style="width:18px;border-top:1.5px dashed var(--pole);opacity:.7"></i>Cross wire</span></div>
@@ -767,7 +770,7 @@ function compute(){
 var computeTimer=null;
 function schedule(){clearTimeout(computeTimer);computeTimer=setTimeout(compute,120)}
 
-var lastWarn=[];
+var lastWarn=[],statList=[],statPrev=[],sendStats=null,keepPaper=false;
 function renderAll(warn){
   lastWarn=warn||[];
   var ex=current.ex,L=current.L,S=current.S;
@@ -776,12 +779,16 @@ function renderAll(warn){
   var area=ex?ex.area:0;
   var st=[['Trees',L?L.total:0,1],['Rows',L?L.rows.length:0],['Poles',L?L.poles:0],['Anchors',L?L.anchors:0],
     ['Area',Math.round(area).toLocaleString('en-IN')+' sq ft'],['Kanal',round(area/KANAL,2).toFixed(2)],['Trees per kanal',area?Math.round((L?L.total:0)/(area/KANAL)):0],
-    ['Trellis wire per strand',L?Math.round(L.rows.reduce(function(a,r){var u0=r.sa!=null?r.sa:L.ph+r.k0*S.plant,u1=r.ea!=null?r.ea:L.ph+r.k1*S.plant;return a+(u1-u0)},0)).toLocaleString('en-IN')+' ft':'0 ft']];
-  $('#stats').innerHTML=st.map(function(x){return '<div class="'+(x[2]?'hi':'')+'"><b>'+esc(typeof x[1]==='number'?x[1].toLocaleString('en-IN'):x[1])+'</b><span>'+esc(x[0])+'</span></div>'}).join('');
+    ['Wire per strand',L?Math.round(L.rows.reduce(function(a,r){var u0=r.sa!=null?r.sa:L.ph+r.k0*S.plant,u1=r.ea!=null?r.ea:L.ph+r.k1*S.plant;return a+(u1-u0)},0)).toLocaleString('en-IN')+' ft':'0 ft']];
+  statList=st.map(function(x){return [typeof x[1]==='number'?x[1].toLocaleString('en-IN'):String(x[1]),x[0]]});
+  $('#stats').innerHTML=statList.map(function(x,i){return '<div class="'+(i?'':'hi')+(statPrev[i]!=null&&statPrev[i]!==x[0]?' chg':'')+'"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>'}).join('');
+  statPrev=statList.map(function(x){return x[0]});
+  $('#stats').hidden=state.mode==='sketch'&&phase==='pen';
+  if(sendStats)sendStats();
   // drawing
   var d=$('#drawing'),paper=state.mode==='sketch'&&phase!=='plan';
   d.classList.toggle('edit',state.mode==='draw');
-  if(paper)renderPaper();else d.innerHTML=ex?buildSVG(ex,L,S,themeColors(),{edit:state.mode==='draw',verts:state.mode==='draw'?state.verts:null,sel:drawSel,sideNums:state.mode!=='preset'}):'';
+  if(paper){if(!keepPaper)renderPaper()}else d.innerHTML=ex?buildSVG(ex,L,S,themeColors(),{edit:state.mode==='draw',verts:state.mode==='draw'?state.verts:null,sel:drawSel,sideNums:state.mode!=='preset'}):'';
   // candidates
   $('#cands').innerHTML=current.cands.map(function(c,i){return '<button type="button" class="cand'+(i===0?' best':'')+'" aria-pressed="'+(Math.abs(c.theta-current.pickTheta)<0.05)+'" data-theta="'+c.theta+'"><b>'+c.L.total+'</b><span>'+esc(c.label)+'</span></button>'}).join('')||'<span class="hint">Nothing to compare yet.</span>';
   // table
@@ -953,7 +960,7 @@ function skDo(a){
 $('#drawing').addEventListener('click',function(e){var b=e.target.closest('[data-sk]');if(b)skDo(b.dataset.sk)});
 $('#drawing').addEventListener('input',function(e){var i=e.target.dataset.len;if(i==null)return;var sp=state.sketch.pts,lv=num(e.target.value,0,5000,0);sp[+i].len=lv;
   if(sp.length===2&&!state.sketch.round){sp[1-i].len=lv;document.querySelector('[data-len="'+(1-i)+'"]').value=e.target.value} // both sides share the same two corners
-  state.chosen=null;markDirty();sizeHints()});
+  state.chosen=null;markDirty();sizeHints();clearTimeout(computeTimer);computeTimer=setTimeout(function(){keepPaper=phase==='size';compute();keepPaper=false},200)});
 $('#drawing').addEventListener('keydown',function(e){if(e.key!=='Enter'||e.target.dataset.len==null)return;var n=document.querySelector('[data-len="'+(+e.target.dataset.len+1)+'"]');if(n)n.focus();else skDo('plan')});
 $('#skSizes').addEventListener('click',function(){setPhase('size')});$('#skRedraw').addEventListener('click',function(){skDo('redraw')});
 $('#skDiag').addEventListener('input',function(e){state.sketch.diag=num(e.target.value,0,9000,0);state.chosen=null;markDirty();if(phase==='plan')schedule();else sizeHints()});
@@ -1156,13 +1163,14 @@ openHash(location.hash);window.addEventListener('hashchange',function(){openHash
 
 /* ------------------------------------------------------------------ talking to the page this is embedded in */
 if(EMBED){
-  // Only irfanrashid.com may set the theme or open a plan. The planner only ever sends its height out.
+  // Only irfanrashid.com may set the theme or open a plan. The planner sends out its height and the summary numbers.
   var HOST=/^https:\/\/(www\.)?irfanrashid\.com$/,lastH=0;
-  var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);if(force||h!==lastH){lastH=h;parent.postMessage({orchardPlanner:1,height:h},'*')}};
+  var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);if(force||h!==lastH){lastH=h;parent.postMessage({orchardPlanner:1,height:h,stats:$('#stats').hidden?[]:statList,statsEnd:Math.round($('#stats').getBoundingClientRect().bottom+window.scrollY)},'*')}};
   window.addEventListener('message',function(e){var d=e.data;if(!HOST.test(e.origin)||!d||d.orchardHost!==1)return;
     document.documentElement.classList.add('fitted');
     if(d.theme&&d.theme!==document.documentElement.getAttribute('data-theme'))setTheme(d.theme);
     pageUrl=e.origin+'/orchard-planner/';if(typeof d.hash==='string')openHash(d.hash);sendH(true)});
+  sendStats=function(){sendH(true)};
   if(window.ResizeObserver)new ResizeObserver(function(){sendH()}).observe($('.app'));
   sendH(true);
 }
