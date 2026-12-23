@@ -6,16 +6,19 @@ It is a single `index.html` file with no build step and no server.
 
 ## Features
 
-- **Three ways to enter land**
-  - *Ready-made shapes*: rectangle, four-sided plot (bottom, left, right and top), block with a strip, rounded corner.
+- **Four ways to enter land**
+  - *Ready-made shapes*: rectangle, four-sided plot (bottom, left, right and top), block with a strip, rounded corner, circle or oval, half circle.
   - *Walk the boundary*: enter each side's length and direction (N, NE, E… or any bearing); curved sides by how far they bulge.
   - *Draw on a grid*: click to add corners, drag to move them (snaps to 0.5 ft), or type exact positions.
+  - *Sketch by hand*: draw the outline like on paper, then write the measured length on each side; an optional corner-to-corner distance fixes the angles.
 - **Layout rules you control**: row and plant spacing, side gap, tiller gap at the far end, gap at the start end, anchors at both ends / one end / none, anchor-to-end-pole distance, optional tree in the anchor gap, maximum pole spacing.
 - **Quick presets**: M9 UHD 9 × 3.25 ft, M9 UHD 10 × 3 ft, MM111 HD 10 × 8 ft, MM111 HD 8 × 8 ft.
 - **Poles for hail nets**: middle poles always sit centred between two trees, evenly spaced, and line up across all rows so cross wires run straight.
 - **Best row direction**: tries rows up-and-down, across and along every straight side, shows the tree count for each, and picks the best (you can choose another).
 - **Results**: trees, rows, poles, anchors, area (sq ft and kanal, 1 kanal = 5,445 sq ft), trees per kanal, trellis wire length.
 - **Exports**: PDF (drawing plus marking-out table), SVG and CSV.
+- **Costs**: enter your own rates for a total and a per-kanal figure, included in the PDF.
+- **Copy link**: share a layout without its cost rates.
 - **Saved plots**: kept in your browser; export and import them as a JSON file to move between devices.
 
 ## Use it
