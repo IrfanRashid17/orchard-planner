@@ -1,8 +1,10 @@
-# Orchard Planner
+# OrchForm, the orchard planner by Irfan Rashid
+
+**Plan. Plant. Grow.**
 
 Plan high-density (HD) and ultra-high-density (UHD) apple orchards in the browser. Enter a plot, and the planner draws a to-scale layout with every tree, trellis pole, anchor and hail-net cross wire, counts them, and gives you a row-by-row table for marking out in the field.
 
-It is a single `index.html` file with no build step and no server.
+It is one `index.html` file plus a header photo (`orchard.jpg`), with no build step and no server.
 
 ## Features
 
@@ -30,7 +32,7 @@ PDF export loads [jsPDF](https://github.com/parallax/jsPDF) and [jsPDF-AutoTable
 ## Publish on GitHub Pages
 
 1. Create a new repository on GitHub (for example `orchard-planner`).
-2. Upload `index.html`, `README.md`, `LICENSE` and `.nojekyll` to the repository root.
+2. Upload `index.html`, `orchard.jpg`, `README.md`, `LICENSE` and `.nojekyll` to the repository root.
 3. In the repository, open **Settings → Pages**, set **Source** to *Deploy from a branch*, choose the `main` branch and the `/ (root)` folder, and save.
 4. After a minute the site is live at `https://<your-username>.github.io/orchard-planner/`.
 
@@ -41,3 +43,7 @@ All distances are in feet. Row offsets in the table are measured from the plot e
 ## License
 
 Copyright © 2026 Irfan Rashid. All rights reserved. The source code may not be copied, modified or redistributed without written permission. See [LICENSE](LICENSE).
+
+## Photo credit
+
+`orchard.jpg`: photo by Glysiak, Wikimedia Commons, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), cropped on display.
