@@ -96,6 +96,10 @@ button,input,select{font:inherit;color:inherit}
   .panel .pbody{min-height:0;overflow-y:auto;scrollbar-width:thin;padding:10px 14px 12px;gap:10px}
   .panel .preset{padding:8px 4px;gap:3px;border-radius:15px;align-content:center}.panel .preset svg{width:50px;height:32px}
   .panel .f input,.panel .f select{padding-block:9px}
+  .pinned.tight .tabs{padding:8px 8px 6px}.pinned.tight .tabs svg{width:36px;height:36px;padding:9px;margin-bottom:4px}
+  .pinned.tight .pbody{padding-block:8px 10px;gap:8px}.pinned.tight .mpane{gap:8px}.pinned.tight .seg button{padding-block:5px}
+  .pinned.tight .preset{padding:6px 2px;gap:2px;font-size:12px;letter-spacing:-.01em;white-space:nowrap}.pinned.tight .preset svg{width:44px;height:26px}
+  .pinned.tight .f{gap:3px}.pinned.tight .fields{gap:8px 12px}.pinned.tight .f input,.pinned.tight .f select{padding-block:7px}
 }
 .mpane{display:grid;gap:12px}#presetFields,#pMirror{margin:0}
 .cost input::placeholder{font-size:12px}
@@ -1267,7 +1271,7 @@ if(EMBED){
   var HOST=/^https:\/\/(www\.)?irfanrashid\.com$/,lastH=0;
   var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);if(force||h!==lastH){lastH=h;parent.postMessage({orchardPlanner:1,height:h,stats:$('#stats').hidden?[]:statList,statsEnd:Math.round($('#stats').getBoundingClientRect().bottom+window.scrollY)},'*')}};
   // the page says where its visible part starts (pin) and how tall it is (room); the settings panel follows
-  var pin=null,room=0,follow=function(){if(pin===null)return;var p=$('.panel'),m=$('.main'),on=innerWidth>980&&room>=320;p.classList.toggle('pinned',on);
+  var pin=null,room=0,follow=function(){if(pin===null)return;var p=$('.panel'),m=$('.main'),on=innerWidth>980&&room>=320;p.classList.toggle('pinned',on);p.classList.toggle('tight',room<560);
     if(!on){p.style.transform='';return}
     p.style.setProperty('--room',room+'px');var top=m.getBoundingClientRect().top+window.scrollY,y=Math.round(Math.max(0,Math.min(pin-top,m.offsetHeight-p.offsetHeight)));p.style.transform=y?'translateY('+y+'px)':''};
   window.addEventListener('message',function(e){var d=e.data;if(!HOST.test(e.origin)||!d||d.orchardHost!==1)return;
