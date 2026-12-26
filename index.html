@@ -121,7 +121,8 @@ button,input,select{font:inherit;color:inherit}
 .sheet.pen svg{touch-action:none;cursor:crosshair}
 .sheet .msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:4px;padding:24px;pointer-events:none;color:var(--muted);font-size:14px}
 .sheet .msg b{font-size:18px;color:var(--ink)}
-.sz{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;background:var(--card);border:1.5px solid var(--accent);border-radius:10px;padding:0 7px;height:36px;width:84px;box-shadow:0 3px 10px rgba(11,20,48,.1)}
+.sz{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;background:var(--card);border:1.5px solid var(--accent);border-radius:99px;padding:0 8px;height:36px;width:84px;box-sizing:border-box;box-shadow:0 3px 10px rgba(11,20,48,.1)}
+.cn{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.cn .dot{fill:var(--card);stroke:var(--accent);stroke-width:2.5}.cn text{fill:var(--accent)}.cn:hover .dot,.cn.on .dot{fill:var(--accent)}.cn:hover text,.cn.on text{fill:var(--card)}.cn.on{cursor:grabbing}
 .sz input{all:unset;flex:1;min-width:0;width:100%;font:700 16px/34px var(--sans);color:var(--ink);cursor:text;-moz-appearance:textfield}
 .sz input::-webkit-inner-spin-button{display:none}
 .sz input::placeholder{color:var(--muted);font-weight:500;font-size:14px}
@@ -262,9 +263,9 @@ tfoot td{font-weight:600;border-bottom:0}
         </div>
 
         <div id="m-sketch" class="mpane" hidden>
-          <p class="hint">Draw your plot the way you would on paper, with a finger, pen or mouse. Then write the length you measured on each side. The planner straightens the lines and draws it to scale.</p>
+          <p class="hint">Draw your plot the way you would on paper, with a finger, pen or mouse. Then write the length you measured on each side, and drag any corner that needs moving. The planner straightens the lines and draws it to scale.</p>
           <div class="f" id="skDiagBox" hidden><label for="skDiag">Corner 1 to corner 3 (optional)</label><div class="unit"><input id="skDiag" type="number" step="0.5" min="0" inputmode="decimal"><span>ft</span></div><p class="hint">Measure straight across the plot between these corners. It fixes the angles, so the layout matches your land more closely than the sketch alone.</p></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="skSizes" hidden>Change side lengths</button><button class="btn sm" type="button" id="skRedraw" hidden>Draw again</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="skSizes" hidden>Move corners or change lengths</button><button class="btn sm" type="button" id="skRedraw" hidden>Draw again</button></div>
         </div>
 
         <div id="m-draw" class="mpane" hidden>
@@ -644,36 +645,109 @@ function paperLines(){var o='';for(var y=26;y<PH;y+=26)o+='<line x1="0" y1="'+y+
 function strokePath(t){return 'M'+t.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1)}).join('L')}
 function paperSVG(inner){return '<svg viewBox="0 0 '+PW+' '+PH+'" role="img" aria-label="Sketch paper">'+paperLines()+inner+'</svg>'}
 function renderPaper(){
-  var d=$('#drawing'),w=d.clientWidth||700;d.classList.remove('edit','zoomed');d.classList.add('paper');
+  var d=$('#drawing'),pc=getComputedStyle(d),w=(d.clientWidth||700)-(parseFloat(pc.paddingLeft)||0)-(parseFloat(pc.paddingRight)||0);d.classList.remove('edit','zoomed');d.classList.add('paper');
   PW=Math.round(w);PH=Math.round(Math.max(380,Math.min(580,w*0.72)));
   if(phase==='pen'){
     d.innerHTML='<div class="sheet pen">'+paperSVG('<g id="ink" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">'+strokes.map(function(t){return '<path d="'+strokePath(t)+'"/>'}).join('')+'</g>')+
       '<div class="msg"'+(strokes.length?' hidden':'')+'><b>Draw your plot here</b><span>Go round the boundary in one line, or draw it side by side.</span></div></div>'+
       '<div class="pbar"><button class="btn sm" type="button" data-sk="undo">Undo</button><button class="btn sm" type="button" data-sk="clear">Clear</button><button class="btn sm primary" type="button" data-sk="done">Done drawing</button></div>';
     return}
-  // size phase: tidy outline with a box to write in on every side
-  var sk=state.sketch,E=expand(sk.round?ovalVerts(sk.w,sk.h):sk.pts),P=E.P,xs=P.map(function(q){return q[0]}),ys=P.map(function(q){return q[1]});
-  var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs),y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys),mx=Math.min(104,PW*0.27),my=62;
-  var k=Math.min((PW-2*mx)/(x1-x0||1),(PH-2*my)/(y1-y0||1)),ox=(PW-k*(x1-x0))/2,oy=(PH-k*(y1-y0))/2;
-  var X=function(v){return ox+(v-x0)*k},Y=function(v){return PH-oy-(v-y0)*k};
-  var svg='<polygon points="'+P.map(function(q){return X(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)}).join(' ')+'" fill="var(--land)" stroke="var(--edge)" stroke-width="3" stroke-linejoin="round"/>';
-  var cx=X((x0+x1)/2),cy=Y((y0+y1)/2);
-  if(sk.round)svg+='<g stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="5 4"><line x1="'+X(x0)+'" y1="'+cy+'" x2="'+X(x1)+'" y2="'+cy+'"/><line x1="'+cx+'" y1="'+Y(y0)+'" x2="'+cx+'" y2="'+Y(y1)+'"/></g>';
-  else sk.pts.forEach(function(q,i){var a=X(q.x),b=Y(q.y),h=Math.hypot(cx-a,cy-b)||1;
-    svg+='<circle cx="'+a+'" cy="'+b+'" r="5" fill="var(--card)" stroke="var(--edge)" stroke-width="2.5"/><text x="'+(a+(cx-a)/h*18)+'" y="'+(b+(cy-b)/h*18+4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink2)">'+(i+1)+'</text>'});
-  var box=sk.round?[[cx+(X(x0)-cx)*0.5,cy],[cx,cy+(Y(y1)-cy)*0.55]]:E.edges.map(function(e){return [X(e.apex[0])+e.n[0]*52,Y(e.apex[1])-e.n[1]*30]});
-  for(var t=0;t<60;t++){box.forEach(function(a,i){for(var j=i+1;j<box.length;j++){var b=box[j],vx=90-Math.abs(a[0]-b[0]),vy=42-Math.abs(a[1]-b[1]);if(vx>0&&vy>0){var s=a[1]<=b[1]?1:-1;a[1]-=s*vy/2;b[1]+=s*vy/2}}
-    a[0]=Math.min(PW-46,Math.max(46,a[0]));a[1]=Math.min(PH-22,Math.max(22,a[1]))})}
-  d.innerHTML='<div class="sheet">'+paperSVG(svg)+box.map(function(b,i){return '<label class="sz" style="left:'+(b[0]/PW*100).toFixed(2)+'%;top:'+(b[1]/PH*100).toFixed(2)+'%"><input type="number" min="0" step="any" inputmode="decimal" data-len="'+i+'" value="'+(sk.pts[i].len||'')+'" aria-label="'+(sk.round?(i?'Up and down':'Across'):'Length of side '+(i+1))+' in feet'+(sk.pts[i].b?', straight from corner to corner':'')+'"><small>ft</small></label>'}).join('')+'</div>'+
-    '<div class="pbar"><p class="hint" id="skNote"></p><button class="btn sm" type="button" data-sk="redraw">Draw again</button><button class="btn sm primary" type="button" data-sk="plan">Show layout</button></div>';
-  sizeHints();
+  // size phase: tidy outline, corners that can be moved, and a box to write in on every side
+  var sk=state.sketch;if(moves.of!==sk){moves=[];moves.of=sk}
+  var cn=sk.round?[['w','↔'],['h','↕']]:sk.pts.map(function(q,i){return [i,i+1]});
+  d.innerHTML='<div class="sheet">'+paperSVG('<g id="pLead" stroke="var(--edge)" stroke-width="1.2" stroke-dasharray="3 3"></g><polygon id="pShape" fill="var(--land)" stroke="var(--edge)" stroke-width="3" stroke-linejoin="round"/>'+
+      (sk.round?'<path id="pCross" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="5 4"/>':'')+
+      cn.map(function(c){return '<g class="cn" data-cn="'+c[0]+'"><circle r="22" fill="transparent"/><circle class="dot" r="'+CR+'"/><text text-anchor="middle" y="4.200" font-size="12" font-weight="700">'+c[1]+'</text></g>'}).join(''))+
+    sk.pts.map(function(q,i){return '<label class="sz"><input type="number" min="0" step="any" inputmode="decimal" data-len="'+i+'" value="'+(q.len||'')+'" aria-label="'+(sk.round?(i?'Up and down':'Across'):'Length of side '+(i+1))+' in feet'+(q.b?', straight from corner to corner':'')+'"><small>ft</small></label>'}).join('')+'</div>'+
+    '<div class="pbar"><p class="hint" id="skNote"></p><button class="btn sm" type="button" data-sk="redraw">Draw again</button><button class="btn sm" type="button" id="skBack" hidden>Undo move</button><button class="btn sm primary" type="button" data-sk="plan">Show layout</button></div>';
+  paintPaper(true);sizeHints();
 }
+var CR=11,BW=84,BH=36,pv=null,pd=null,moves=[],boxAt=[]; // corner size, box size, paper view, corner being moved, undo list, box positions
+function paperShape(sk){ // the sketch as drawn, or to scale (1 unit = 1 ft) once the lengths are known and agree
+  var r=sizeSketch(sk),known=r.verts.length>0;
+  if(sk.round){var w=r.lens[0]||sk.w,h=r.lens[1]||sk.h;return {known:known,w:w,h:h,v:ovalVerts(w,h)}}
+  if(!known)return {known:false,v:sk.pts.map(function(a){return {x:a.x,y:a.y,b:a.b}})};
+  if(r.off<=0.01)return {known:true,v:r.verts};
+  var q=[];sk.pts.forEach(function(a,i){var b=sk.pts[(i+1)%sk.pts.length];if(a.len>0)q.push(a.len/(Math.hypot(b.x-a.x,b.y-a.y)||0.01))});
+  q.sort(function(a,b){return a-b});var k=q[Math.floor((q.length-1)/2)];
+  return {known:true,v:sk.pts.map(function(a){return {x:a.x*k,y:a.y*k,b:a.b*k}})};
+}
+function paintPaper(refit,shape){
+  var svg=$('#drawing .sheet svg'),sk=state.sketch;if(!svg||!$('#pShape')||!sk)return;
+  var sh=shape||paperShape(sk),E=expand(sh.v),P=E.P,xs=P.map(function(q){return q[0]}),ys=P.map(function(q){return q[1]});
+  var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs),y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+  if(refit||!pv){var mx=sk.round?34:BW+16,my=sk.round?34:BH+18,k=Math.min((PW-2*mx)/(x1-x0||1),(PH-2*my)/(y1-y0||1));
+    pv={k:k,x:(PW-k*(x1-x0))/2-x0*k,y:PH-(PH-k*(y1-y0))/2+y0*k};boxAt=[]}
+  var X=function(v){return pv.x+v*pv.k},Y=function(v){return pv.y-v*pv.k},S=P.map(function(q){return [X(q[0]),Y(q[1])]});
+  $('#pShape').setAttribute('points',S.map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1)}).join(' '));
+  var cx=X((x0+x1)/2),cy=Y((y0+y1)/2),at={},box,lead='';
+  if(sk.round){at={w:[X(x1),cy],h:[cx,Y(y1)]};$('#pCross').setAttribute('d','M'+X(x0)+' '+cy+'H'+X(x1)+'M'+cx+' '+Y(y0)+'V'+Y(y1));
+    box=[[cx+(X(x0)-cx)*0.5,cy],[cx,cy+(Y(y1)-cy)*0.5]];if(cx-X(x0)<BW)box=[[cx,cy+BH*0.7],[cx,cy-BH*0.7]]}
+  else{sh.v.forEach(function(q,i){at[i]=[X(q.x),Y(q.y)]});
+    var side=E.edges.map(function(e){return {p:[X(e.apex[0]),Y(e.apex[1])],n:[e.n[0],-e.n[1]]}});
+    box=placeBoxes(S,side,sh.v.map(function(q,i){return at[i]}),boxAt);
+    box.forEach(function(c,i){var p=side[i].p,gx=Math.max(0,Math.abs(c[0]-p[0])-BW/2),gy=Math.max(0,Math.abs(c[1]-p[1])-BH/2);if(Math.hypot(gx,gy)>15)lead+='<path d="M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'L'+c[0].toFixed(1)+' '+c[1].toFixed(1)+'"/>'})}
+  boxAt=box;$('#pLead').innerHTML=lead;
+  document.querySelectorAll('#drawing [data-cn]').forEach(function(g){var c=at[g.dataset.cn];g.setAttribute('transform','translate('+c[0].toFixed(1)+' '+c[1].toFixed(1)+')')});
+  document.querySelectorAll('#drawing .sz').forEach(function(l,i){l.style.left=(box[i][0]/PW*100).toFixed(2)+'%';l.style.top=(box[i][1]/PH*100).toFixed(2)+'%'});
+  return at}
+function placeBoxes(S,side,marks,prev){ // next to its own side, outside the plot, never over a corner, the outline or another box
+  var B=[],hw=BW/2,hh=BH/2,step=PW>520?8:6,cells=[],out=[];
+  S.forEach(function(a,i){var b=S[(i+1)%S.length],n=Math.max(1,Math.ceil(dist(a,b)/6));for(var k=0;k<n;k++)B.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])});
+  var inside=function(x,y){var c=false;for(var i=0,j=S.length-1;i<S.length;j=i++){if((S[i][1]>y)!==(S[j][1]>y)&&x<(S[j][0]-S[i][0])*(y-S[i][1])/(S[j][1]-S[i][1])+S[i][0])c=!c}return c};
+  for(var y=hh+3;y<=PH-hh-3;y+=step)for(var x=hw+3;x<=PW-hw-3;x+=step){var ok=true;
+    for(var m=0;ok&&m<marks.length;m++)ok=Math.hypot(Math.max(0,Math.abs(x-marks[m][0])-hw),Math.max(0,Math.abs(y-marks[m][1])-hh))>CR+4;
+    for(m=0;ok&&m<B.length;m++)ok=Math.abs(x-B[m][0])>hw+4||Math.abs(y-B[m][1])>hh+4;
+    if(ok&&!inside(x,y))cells.push([x,y])}
+  var want=side.map(function(e){var r=Math.abs(e.n[0])*hw+Math.abs(e.n[1])*hh+8;return [e.p[0]+e.n[0]*r,e.p[1]+e.n[1]*r]});
+  function cost(i,c){var v=dist(c,want[i]),p=side[i].p;if(prev[i])v+=0.7*dist(c,prev[i]);
+    for(var k=2;k<9;k++){var x=p[0]+(c[0]-p[0])*k/10,y=p[1]+(c[1]-p[1])*k/10;if(inside(x,y))v+=25;
+      for(var j=0;j<side.length;j++)if(j!==i&&out[j]&&Math.abs(x-out[j][0])<hw&&Math.abs(y-out[j][1])<hh)v+=25}
+    return v}
+  for(var pass=0;pass<4;pass++)side.forEach(function(e,i){var best=null,bc=1e9;
+    cells.forEach(function(c){if(dist(c,want[i])>=bc)return;for(var j=0;j<side.length;j++)if(j!==i&&out[j]&&Math.abs(c[0]-out[j][0])<BW+5&&Math.abs(c[1]-out[j][1])<BH+5)return;var v=cost(i,c);if(v<bc){bc=v;best=c}});
+    out[i]=best||out[i]||[Math.min(PW-hw-3,Math.max(hw+3,want[i][0])),Math.min(PH-hh-3,Math.max(hh+3,want[i][1]))]});
+  return out}
+/* moving a corner: the lengths of its two sides follow */
+function paperXY(e){var r=$('#drawing .sheet svg').getBoundingClientRect();return [(e.clientX-r.left)/r.width*PW,(e.clientY-r.top)/r.height*PH]}
+document.addEventListener('pointerdown',function(e){var g=e.target.closest?e.target.closest('#drawing [data-cn]'):null;if(!g||pd||e.button>0||!state.sketch)return;
+  e.preventDefault();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  var sk=state.sketch,at=paintPaper(true),sh=paperShape(sk),id=g.dataset.cn,m=paperXY(e);
+  pd={id:id,ptr:e.pointerId,g:g,sh:sh,dx:at[id][0]-m[0],dy:at[id][1]-m[1],was:JSON.stringify(sk),moved:false};
+  g.classList.add('on');try{g.setPointerCapture(e.pointerId)}catch(_){}});
+document.addEventListener('pointermove',function(e){if(!pd||e.pointerId!==pd.ptr)return;
+  var m=paperXY(e),x=Math.min(PW-CR-3,Math.max(CR+3,m[0]+pd.dx)),y=Math.min(PH-CR-3,Math.max(CR+3,m[1]+pd.dy)),sk=state.sketch,sh=pd.sh,set=function(i,v){sk.pts[i].len=Math.max(0.5,Math.round(v*2)/2)};
+  var ux=(x-pv.x)/pv.k,uy=(pv.y-y)/pv.k;
+  if(!pd.moved&&Math.hypot(x-pv.x-pv.k*(pd.ux==null?ux:pd.ux),y-pv.y+pv.k*(pd.uy==null?uy:pd.uy))<3){if(pd.ux==null){pd.ux=ux;pd.uy=uy}return}
+  if(sk.round){var w=sh.w,h=sh.h;if(pd.id==='w')w=2*(ux-sh.w/2);else h=2*(uy-sh.h/2);if(w*pv.k<60||h*pv.k<60)return;
+    if(sh.known){w=Math.round(w*2)/2;h=Math.round(h*2)/2;if(sk.pts[0].len>0)set(0,w);if(sk.pts[1].len>0)set(1,h)}
+    sk.w=w;sk.h=h;pd.moved=true;var o=ovalVerts(w,h);o.forEach(function(q){q.x+=(sh.w-w)/2;q.y+=(sh.h-h)/2});paintPaper(false,{v:o})}
+  else{var i=+pd.id,n=sh.v.length,pr=(i+n-1)%n,v=sh.v.map(function(q){return {x:q.x,y:q.y,b:q.b||0}}),D=function(V,a,b){return Math.hypot(V[a].x-V[b].x,V[a].y-V[b].y)};
+    v[i].x=ux;v[i].y=uy;
+    if(v.some(function(q,j){return j!==i&&D(v,i,j)*pv.k<2*CR+4}))return; // corners stay apart
+    [pr,i].forEach(function(j){v[j].b*=D(v,j,(j+1)%n)/(D(sh.v,j,(j+1)%n)||1)});
+    if(selfIntersects(expand(v).P))return; // the outline never crosses itself
+    [pr,i].forEach(function(j){if(sh.known&&sk.pts[j].len>0)set(j,D(v,j,(j+1)%n))});
+    if(sh.known&&sk.diag>0&&n>3&&(i===0||i===2)){sk.diag=Math.round(D(v,0,2)*2)/2;var di=$('#skDiag');if(di)di.value=sk.diag}
+    v.forEach(function(q,j){sk.pts[j].x=q.x;sk.pts[j].y=q.y;sk.pts[j].b=q.b});pd.moved=true;paintPaper(false,{v:v})}
+  document.querySelectorAll('[data-len]').forEach(function(t){t.value=sk.pts[+t.dataset.len].len||''});sizeHints()});
+function cornerUp(e){if(!pd||e.pointerId!==pd.ptr)return;var p=pd;pd=null;p.g.classList.remove('on');if(!p.moved)return;
+  var q=state.sketch.pts,mx=1e9,my=1e9;if(!state.sketch.round){q.forEach(function(a){mx=Math.min(mx,a.x);my=Math.min(my,a.y)});q.forEach(function(a){a.x=round(a.x-mx,3);a.y=round(a.y-my,3);a.b=round(a.b,3)})}
+  moves.push(p.was);if(moves.length>30)moves.shift();paintPaper(true);sizeHints();sketchChanged()}
+document.addEventListener('pointerup',cornerUp);document.addEventListener('pointercancel',cornerUp);
+document.addEventListener('click',function(e){if(e.target.id!=='skBack'||!moves.length)return;var o=JSON.parse(moves.pop()),sk=state.sketch;Object.keys(o).forEach(function(k){sk[k]=o[k]});var di=$('#skDiag');if(di)di.value=sk.diag||'';
+  document.querySelectorAll('[data-len]').forEach(function(t){t.value=sk.pts[+t.dataset.len].len||''});paintPaper(true);sizeHints();sketchChanged()});
+document.addEventListener('input',function(e){if(e.target.dataset&&e.target.dataset.len!=null){moves.length=0}});
+document.addEventListener('focusout',function(e){if(!e.target.dataset||e.target.dataset.len==null)return; // finished writing: redraw to scale
+  setTimeout(function(){var a=document.activeElement;if(!pd&&!(a&&a.dataset&&a.dataset.len!=null))paintPaper(true)},250)});
 function sizeHints(){
   var sk=state.sketch,r=sizeSketch(sk),cv=sk.pts.some(function(q){return q.b});
   document.querySelectorAll('[data-len]').forEach(function(i){i.placeholder=r.lens.length?'~'+fmt(round(r.lens[+i.dataset.len],0)):'?'});
-  var n=$('#skNote');if(n)n.textContent=sk.round?'Measure straight across the middle of the plot, both ways. For a true circle, one measurement is enough.':(r.lens.length?(r.off>0.01?sketchWarn:'Sides marked ~ are estimated from your sketch.'):'Write the length of each side in feet. One is enough to start; more makes it accurate.')+(cv?' For a curved side, measure straight from corner to corner.':'');
+  var u=$('#skBack');if(u)u.hidden=!moves.length;
+  var n=$('#skNote');if(n)n.textContent=sk.round?'Measure straight across the middle of the plot, both ways. For a true circle, one measurement is enough. Drag the arrows to change the size.':(r.lens.length?(r.off>0.01?sketchWarn:'Sides marked ~ are estimated from your sketch.'):'Write the length of each side in feet. One is enough to start; more makes it accurate.')+(cv?' For a curved side, measure straight from corner to corner.':'')+(sk.round?'':' Drag a numbered corner to move it.');
 }
 var sketchWarn='These lengths can’t join up into a closed plot. Check the measurements.';
+function sketchChanged(){state.chosen=null;markDirty();clearTimeout(computeTimer);keepPaper=true;compute();keepPaper=false}
 function setPhase(ph){phase=ph;sketchUI();compute();
   if(ph==='size'){var f=document.querySelector('[data-len]');if(f&&!('ontouchstart' in window))f.focus({preventScroll:true})}}
 function sketchUI(){
