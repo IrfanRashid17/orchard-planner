@@ -56,7 +56,7 @@ function clean(img,whole){
   // even out shadows: compare every spot with the blank paper around it
   var B=Math.max(8,Math.round(Math.max(w,h)/70)),bw=Math.ceil(w/B),bh=Math.ceil(h/B),bg=new Float32Array(bw*bh),x,y;
   for(y=0;y<bh;y++)for(x=0;x<bw;x++){var v=[];for(var b=y*B;b<Math.min(h,y*B+B);b+=2)for(var a=x*B;a<Math.min(w,x*B+B);a+=2)v.push(g[b*w+a]);v.sort(function(p,q){return p-q});bg[y*bw+x]=v[Math.floor(v.length*0.8)]}
-  var md=new Float32Array(bg.length);for(y=0;y<bh;y++)for(x=0;x<bw;x++){v=[];for(b=-2;b<3;b++)for(a=-2;a<3;a++){if(y+b>=0&&y+b<bh&&x+a>=0&&x+a<bw)v.push(bg[(y+b)*bw+x+a])}v.sort(function(p,q){return p-q});md[y*bw+x]=v[Math.floor(v.length*0.7)]}
+  var raw=bg,md=new Float32Array(bg.length);for(y=0;y<bh;y++)for(x=0;x<bw;x++){v=[];for(b=-2;b<3;b++)for(a=-2;a<3;a++){if(y+b>=0&&y+b<bh&&x+a>=0&&x+a<bw)v.push(bg[(y+b)*bw+x+a])}v.sort(function(p,q){return p-q});md[y*bw+x]=v[Math.floor(v.length*0.7)]}
   md=blurBox(md,bw,bh,1);var ink=new Float32Array(N),mean=0,mc=0,lit=0;if(paper){v=[];for(i=0;i<N;i+=97)if(paper[i])v.push(g[i]);v.sort(function(p,q){return p-q});lit=Math.max(60,v[Math.floor(v.length*0.7)]||200)}
   for(y=0;y<h;y++)for(x=0;x<w;x++){var fx=Math.min(bw-1.001,Math.max(0,x/B-0.5)),fy=Math.min(bh-1.001,Math.max(0,y/B-0.5)),X=fx|0,Y=fy|0,X2=Math.min(bw-1,X+1),Y2=Math.min(bh-1,Y+1);fx-=X;fy-=Y;
     var bv=Math.max(20,(md[Y*bw+X]*(1-fx)+md[Y*bw+X2]*fx)*(1-fy)+(md[Y2*bw+X]*(1-fx)+md[Y2*bw+X2]*fx)*fy);i=y*w+x;
@@ -64,12 +64,16 @@ function clean(img,whole){
     var k=248/(paper&&!paper[i]?lit:bv);D[4*i]=D[4*i]*k;D[4*i+1]=D[4*i+1]*k;D[4*i+2]=D[4*i+2]*k}
   cx.putImageData(id,0,0);mean/=mc||1;
   var sh=[];for(i=0;i<md.length;i++)if(!paper||paper[Math.min(h-1,(Math.floor(i/bw)*B+(B>>1)))*w+Math.min(w-1,(i%bw)*B+(B>>1))])sh.push(md[i]);sh.sort(function(p,q){return p-q});
+  // a page has an even background; pictures and graphics change from spot to spot
+  var rough=0,cells=0,sat=0,okc=function(q){if(!paper)return true;var a=Math.min(h-1,Math.floor(q/bw)*B+(B>>1)),c=Math.min(w-1,(q%bw)*B+(B>>1));return !!paper[a*w+c]};
+  for(y=0;y<bh;y++)for(x=0;x<bw;x++){i=y*bw+x;if(!okc(i))continue;cells++;var jump=0;[[1,0],[0,1]].forEach(function(q){if(x+q[0]>=bw||y+q[1]>=bh)return;var j=i+q[0]+q[1]*bw;if(!okc(j))return;jump=Math.max(jump,Math.abs(raw[i]-raw[j])/Math.max(raw[i],raw[j],30))});if(jump>0.13)rough++}
+  rough/=cells||1;
   // ink level
   hist.fill(0);var T=0;for(i=0;i<N;i++)if(ink[i]>0.05){hist[Math.min(255,ink[i]*255|0)]++;T++}var th=T>50?otsu(hist,T)/255:0.2,dark=[];for(i=0;i<N;i+=3)if(ink[i]>th)dark.push(ink[i]);dark.sort(function(p,q){return p-q});
   var str=dark.length?dark[Math.floor(dark.length*0.7)]:0;
   // sharpness: how quickly the paper turns into ink across a pen line
   var gr=[];for(y=2;y<h-2;y+=2)for(x=2;x<w-2;x+=2){i=y*w+x;if(ink[i]>th*0.8){var q=Math.max(Math.abs(ink[i+1]-ink[i-1]),Math.abs(ink[i+w]-ink[i-w]));gr.push(q)}}gr.sort(function(p,q){return p-q});
-  return {cv:cv,w:w,h:h,W:W,H:H,ink:ink,th:Math.max(0.1,Math.min(0.42,th*0.85)),str:str,mean:mean,uneven:sh.length?1-sh[Math.floor(sh.length*0.08)]/sh[Math.floor(sh.length*0.92)]:0,sharp:gr.length<250||str<0.12?1:gr.length&&str?gr[Math.floor(gr.length*0.8)]/str:0,paper:!!paper}}
+  return {g:g,rough:rough,cv:cv,w:w,h:h,W:W,H:H,ink:ink,th:Math.max(0.1,Math.min(0.42,th*0.85)),str:str,mean:mean,uneven:sh.length?1-sh[Math.floor(sh.length*0.08)]/sh[Math.floor(sh.length*0.92)]:0,sharp:gr.length<250||str<0.12?1:gr.length&&str?gr[Math.floor(gr.length*0.8)]/str:0,paper:!!paper}}
 /* ---------- step 2: the outline ---------- */
 function findOutline(P){
   var w=P.w,h=P.h,N=w*h,M=Math.max(w,h),best=null;
@@ -183,6 +187,19 @@ function match(sides,marks,size){ // sides: [{a,b,m}] in photo pixels
   if(nS<=9){var bestA=null,by=sides.map(function(_,i){return cand.filter(function(c){return c.s===i}).slice(0,7)}),cur=[],cnt=0;(function go(i,cost,used){if(++cnt>200000||(bestA&&cost>=bestA.c))return;if(i===nS){bestA={c:cost,a:cur.slice()};return}by[i].forEach(function(c){if(used[c.m])return;used[c.m]=1;cur[i]=c;go(i+1,cost+c.cost-3,used);used[c.m]=0});cur[i]=null;go(i+1,cost+0.4,used)})(0,3*nS,{});if(bestA)bestA.a.forEach(function(c,i){res[i]=c})}
   else cand.forEach(function(c){if(um[c.m]||us[c.s])return;um[c.m]=us[c.s]=1;res[c.s]=c});
   return res.map(function(c){if(!c)return null;var m=marks[c.m],off=agree&&c.o>0.25;return {mark:m,value:c.v,sure:m.low>0.8&&!m.doubt&&!off&&c.lp===0&&c.v>=5,off:off}})}
+/* ---------- is it a drawing at all? ---------- */
+function check(P,O){
+  var w=P.w,h=P.h,N=w*h,i,step=0,ink=0,M=Math.max(w,h);for(i=0;i<N;i++)if(P.ink[i]>P.th)ink++;ink/=N;
+  if(O&&O.line.length>40){ // a pen outline has the same paper on both sides, a coloured block does not
+    var d=Math.max(6,Math.round(M*0.016)),v=[],n=O.line.length;for(i=0;i<n;i+=Math.max(1,n>>7)){var a=O.line[(i+n-6)%n],b=O.line[(i+6)%n],p=O.line[i],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L,s=[];
+      [1,-1].forEach(function(q){var X=Math.round(p[0]+q*nx*d),Y=Math.round(p[1]+q*ny*d);if(X<1||Y<1||X>=w-1||Y>=h-1)return;var m=0;for(var y=-1;y<2;y++)for(var x=-1;x<2;x++)m=Math.max(m,P.g[(Y+y)*w+X+x]);s.push(m)});
+      if(s.length===2)v.push(Math.abs(s[0]-s[1])/Math.max(s[0],s[1],30))}
+    v.sort(function(a,b){return a-b});step=v.length?v[v.length>>1]:0}
+  // writing: how many letter-sized marks are on the page
+  var bin=new Uint8Array(N);for(i=0;i<N;i++)bin[i]=P.ink[i]>P.th?1:0;
+  var bits=label(bin,w,h).C.filter(function(c){var H=c.y1-c.y0+1,W=c.x1-c.x0+1;return c.px.length>12&&Math.max(W,H)>M*0.006&&Math.max(W,H)<M*0.09}).length;
+  var why=P.rough>0.045||step>0.13?'picture':bits>(ink>0.045?160:300)?'page':P.ink.length&&ink>0.1?'picture':'';
+  return {rough:P.rough,ink:ink,step:step,bits:bits,why:why}}
 /* ---------- all together ---------- */
 function issues(P,O,marks){var L=[],add=function(k,t){L.push({k:k,t:t})};
   if(Math.min(P.W,P.H)<500)add('bad','The photo is small, so small writing may be missed. Use the full camera photo, not a screenshot or a forwarded copy.');
@@ -197,7 +214,7 @@ function issues(P,O,marks){var L=[],add=function(k,t){L.push({k:k,t:t})};
 function wait(){return new Promise(function(r){setTimeout(r,16)})}
 async function read(img){var P=clean(img);await wait();var O=findOutline(P);await wait();
   if(!O&&P.paper){var P2=clean(img,true),O2=findOutline(P2);if(O2){P=P2;O=O2}await wait()}
-  return {P:P,url:P.cv.toDataURL('image/jpeg',0.86),w:P.w,h:P.h,outline:O&&O.line,O:O,issues:issues(P,O)}}
+  return {P:P,url:P.cv.toDataURL('image/jpeg',0.86),w:P.w,h:P.h,outline:O&&O.line,O:O,look:check(P,O),issues:issues(P,O)}}
 function numbers(R,sides){ // sides are known now: also read writing that runs along slanted sides
   var ex=[];sides.forEach(function(s){var a=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]);if(a>Math.PI/2)a-=Math.PI;if(a<-Math.PI/2)a+=Math.PI;if(Math.abs(a)>0.2&&Math.abs(a)<1.37&&ex.every(function(b){return Math.abs(a-b)>0.15})&&ex.length<5)ex.push(a)});
   var M=findNumbers(R.P,R.O,ex,sides),b=[1e9,1e9,-1e9,-1e9];sides.forEach(function(s){[s.a,s.b].forEach(function(p){b=[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])]})});

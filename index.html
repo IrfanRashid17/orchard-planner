@@ -149,6 +149,7 @@ html:not(.embed) .panel .f input,html:not(.embed) .panel .f select{padding-block
 .sz:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 #modeSeg{grid-template-columns:repeat(6,1fr);grid-auto-flow:row}#modeSeg button{grid-column:span 2}#modeSeg button:nth-child(n+4){grid-column:span 3}
 .drop{display:grid;gap:14px}.dz{border:2px dashed var(--line);border-radius:18px;padding:26px 18px;text-align:center;display:grid;gap:8px;justify-items:center;color:var(--ink2);font-size:14px}.drawing .dz>svg{width:48px;height:48px;margin:0;padding:11px;border-radius:50%;background:var(--soft);color:var(--accent);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}.dz b{font-size:18px;color:var(--ink)}
+.oddpic{max-width:min(260px,80%);max-height:150px;border-radius:10px;border:1px solid var(--line);object-fit:contain}
 .dzb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}.dzb label{position:relative;cursor:pointer;overflow:hidden}.dzb input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.dzb label:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 .drop.over .dz{border-color:var(--accent);background:var(--soft)}.drop.busy .dzb{visibility:hidden}.drawing .drop.busy .dz>svg{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{transform:scale(1.14)}}
 .tips{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 18px}.tips li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--ink2)}.drawing .tips svg{flex:none;width:32px;height:32px;margin:0;padding:7px;border-radius:10px;background:var(--soft);color:var(--accent);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.tips b{color:var(--ink)}
@@ -1100,6 +1101,7 @@ window.addEventListener('pointerup',inkUp);window.addEventListener('pointercance
 function skDo(a){
   histSoon();
   if(a==='example'){openPhoto('example.jpg?v=1');return}
+  if(a==='anyway'){if(odd)usePhoto(odd);return}
   if(a==='undo'){strokes.pop();renderPaper()}
   else if(a==='clear'){strokes=[];renderPaper()}
   else if(a==='done')finishSketch();
@@ -1116,7 +1118,7 @@ $('#skSizes').addEventListener('click',function(){setPhase('size')});$('#skRedra
 $('#skDiag').addEventListener('input',function(e){state.sketch.diag=num(e.target.value,0,9000,0);state.chosen=null;markDirty();if(phase==='plan')schedule();else sizeHints()});
 
 /* ------------------------------------------------------------------ a layout from a photo */
-var photoLib=null;
+var photoLib=null,odd=null;
 function modeKey(){return state.mode==='sketch'&&photoOn?'photo':state.mode}
 function photoSize(w){var wide=w>620,W=wide?w-256:w,H=fitH?Math.max(330,fitH-64):600,k=Math.min(W/photo.w,H/photo.h);PW=Math.round(photo.w*k);PH=Math.round(photo.h*k)}
 function photoSVG(inner){return '<svg viewBox="0 0 '+PW+' '+PH+'" role="img" aria-label="Your photo with the outline on top"><image href="'+photo.url+'" width="'+PW+'" height="'+PH+'" preserveAspectRatio="none"/>'+inner+'</svg>'}
@@ -1129,13 +1131,20 @@ function openPhoto(src){ // src: a file, or the address of the example
   var box=$('#drop'),msg=$('#dropMsg');if(!box||box.classList.contains('busy'))return;var fail=function(t){box.classList.remove('busy');if(msg)msg.textContent=t;toast(t)};
   if(src instanceof Blob&&src.type&&!/^image\//.test(src.type)){fail('That is not a picture. Choose a JPG or PNG photo.');return}
   box.classList.add('busy');msg.textContent='Cleaning up the photo and reading the sizes…';var made=src instanceof Blob?URL.createObjectURL(src):null,img=new Image();
-  var lib=photoLib||(photoLib=loadScript('photo.js?v=1').catch(function(e){photoLib=null;throw e}));
+  var lib=photoLib||(photoLib=loadScript('photo.js?v=2').catch(function(e){photoLib=null;throw e}));
   var pic=new Promise(function(ok,no){img.onload=ok;img.onerror=function(){no(new Error('img'))};img.src=made||src});
   Promise.all([lib,pic]).then(function(){return new Promise(function(r){setTimeout(r,40)})}).then(function(){return window.OrchPhoto.read(img)}).then(function(r){
-    if(!photoOn||photo)return;var id=photos.length;photo={id:id,R:r,url:r.url,w:r.w,h:r.h,f:900/Math.max(r.w,r.h),notes:r.issues,info:[]};photos[id]=photo;
-    var ok=r.outline&&usePhotoLine(r.outline);if(!ok&&r.outline)photo.notes=r.issues.concat([{k:'bad',t:'The outline could not be followed. Trace it over the photo.'}]);
-    strokes=[];markDirty();setPhase(ok?'size':'pen')
+    if(!photoOn||photo)return;if(r.look.why){notLayout(r,img);return}usePhoto(r)
   }).catch(function(e){console.warn('photo',e);fail(e&&e.message==='img'?'This picture could not be opened. Use a JPG or PNG photo.':'The photo reader could not start. Check your connection and try again.')}).then(function(){if(made)URL.revokeObjectURL(made)})}
+function notLayout(r,img){ // a graphic, a photo of something else or a page of writing: say so, but let the user overrule it
+  odd=r;var box=$('#drop');if(!box)return;box.classList.remove('busy');
+  var pc=document.createElement('canvas'),pk=Math.min(1,520/Math.max(img.naturalWidth,img.naturalHeight));pc.width=Math.max(1,Math.round(img.naturalWidth*pk));pc.height=Math.max(1,Math.round(img.naturalHeight*pk));pc.getContext('2d').drawImage(img,0,0,pc.width,pc.height);
+  var why=r.look.why==='page'?'It looks like a page of writing, a table or a screenshot.':'It looks like a coloured graphic or a photo of something else.';
+  box.querySelector('.dz').innerHTML='<img class="oddpic" alt="The picture you chose" src="'+pc.toDataURL('image/png')+'"><b role="alert">This does not look like a plot drawing</b><span id="dropMsg">'+why+' Nothing was measured from it. Use a photo of your plot drawn as one closed line on plain paper, with the length written beside each side.</span><div class="dzb"><label class="btn primary">Choose another photo<input type="file" id="phFile" accept="image/*"></label><button class="btn" type="button" data-sk="anyway">It is my layout, continue</button><button class="btn" type="button" data-sk="example">See an example</button></div>';
+  toast('This does not look like a plot drawing.');box.scrollIntoView({block:'nearest'})}
+function usePhoto(r){odd=null;var id=photos.length;photo={id:id,R:r,url:r.url,w:r.w,h:r.h,f:900/Math.max(r.w,r.h),notes:r.issues,info:[]};photos[id]=photo;
+    var ok=r.outline&&usePhotoLine(r.outline);if(!ok&&r.outline)photo.notes=r.issues.concat([{k:'bad',t:'The outline could not be followed. Trace it over the photo.'}]);
+    strokes=[];markDirty();setPhase(ok?'size':'pen')}
 function usePhotoLine(line){ // outline in photo pixels -> corners, then the number beside every side
   var f=photo.f,P=line.map(function(p){return [p[0]*f,p[1]*f]}),sk=readSketch([P],true);if(!sk)return false;var sides;
   if(sk.round){var c=[sk.at[0]/f,-sk.at[1]/f],a=sk.w/2/f,b=sk.h/2/f;sides=[{a:[c[0]-a,c[1]],b:[c[0]+a,c[1]],m:[c[0],c[1]+b]},{a:[c[0],c[1]+b],b:[c[0],c[1]-b],m:[c[0]+a,c[1]]}]}
