@@ -87,6 +87,16 @@ button,input,select{font:inherit;color:inherit}
 .tabs button[aria-selected="true"]{color:var(--ink);font-weight:800}.tabs button[aria-selected="true"] svg{background:var(--grad);color:#fff;box-shadow:var(--glow)}
 .tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .pbody{padding:16px;display:grid;gap:14px}
+/* computers: the settings stay beside the drawing while the page scrolls; long tabs scroll inside the panel */
+@media(min-width:981px){
+  .panel.pinned,html:not(.embed) .panel{display:flex;flex-direction:column;max-height:var(--room,calc(100vh - 92px))}
+  html:not(.embed) .panel{position:sticky;top:80px}
+  .panel.pinned{will-change:transform;transition:transform .16s ease-out}
+  .panel .tabs{flex:none;padding:10px 8px 8px}.panel .tabs svg{width:40px;height:40px;padding:10px;margin-bottom:5px;border-radius:14px}
+  .panel .pbody{min-height:0;overflow-y:auto;scrollbar-width:thin;padding:10px 14px 12px;gap:10px}
+  .panel .preset{padding:8px 4px;gap:3px;border-radius:15px;align-content:center}.panel .preset svg{width:50px;height:32px}
+  .panel .f input,.panel .f select{padding-block:9px}
+}
 .mpane{display:grid;gap:12px}#presetFields,#pMirror{margin:0}
 .cost input::placeholder{font-size:12px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--soft);padding:4px;border-radius:14px}
@@ -1256,12 +1266,17 @@ if(EMBED){
   // Only irfanrashid.com may set the theme or open a plan. The planner sends out its height and the summary numbers.
   var HOST=/^https:\/\/(www\.)?irfanrashid\.com$/,lastH=0;
   var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);if(force||h!==lastH){lastH=h;parent.postMessage({orchardPlanner:1,height:h,stats:$('#stats').hidden?[]:statList,statsEnd:Math.round($('#stats').getBoundingClientRect().bottom+window.scrollY)},'*')}};
+  // the page says where its visible part starts (pin) and how tall it is (room); the settings panel follows
+  var pin=null,room=0,follow=function(){if(pin===null)return;var p=$('.panel'),m=$('.main'),on=innerWidth>980&&room>=320;p.classList.toggle('pinned',on);
+    if(!on){p.style.transform='';return}
+    p.style.setProperty('--room',room+'px');var top=m.getBoundingClientRect().top+window.scrollY,y=Math.round(Math.max(0,Math.min(pin-top,m.offsetHeight-p.offsetHeight)));p.style.transform=y?'translateY('+y+'px)':''};
   window.addEventListener('message',function(e){var d=e.data;if(!HOST.test(e.origin)||!d||d.orchardHost!==1)return;
+    if(Number.isFinite(d.pin)&&Number.isFinite(d.room)){pin=d.pin;room=Math.round(d.room);follow();return}
     document.documentElement.classList.add('fitted');
     if(d.theme&&d.theme!==document.documentElement.getAttribute('data-theme'))setTheme(d.theme);
     pageUrl=e.origin+'/orchard-planner/';if(typeof d.hash==='string')openHash(d.hash);sendH(true)});
   sendStats=function(){sendH(true)};
-  if(window.ResizeObserver)new ResizeObserver(function(){sendH()}).observe($('.app'));
+  if(window.ResizeObserver){new ResizeObserver(function(){sendH()}).observe($('.app'));new ResizeObserver(follow).observe($('.main'));new ResizeObserver(follow).observe($('.panel'))}
   sendH(true);
 }
 })();
