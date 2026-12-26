@@ -197,6 +197,7 @@ html:not(.embed) .panel .f input,html:not(.embed) .panel .f select{padding-block
 .drawing.fit+.zoom{position:absolute;right:0;bottom:0;margin:0;background:var(--card)}
 .zoom{width:max-content;margin:8px 0 0 auto;display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
 .zoom button{all:unset;cursor:pointer;min-width:34px;height:34px;text-align:center;border-radius:999px;font:700 14px/34px var(--btn);color:var(--ink2)}
+.zoom .hs{display:grid;place-items:center}.zoom .hs svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.zoom .hs:disabled{opacity:.35;pointer-events:none}.zoom i{width:1px;margin:7px 4px;background:var(--line)}
 .zoom button:hover{background:var(--soft);color:var(--accent)}.zoom button:focus-visible{outline:2px solid var(--accent)}
 .costs{display:grid;gap:8px}
 .cost{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.95fr);gap:8px;align-items:center;font-size:13px}
@@ -362,7 +363,7 @@ tfoot td{font-weight:600;border-bottom:0}
           </div>
         </div>
         <div id="warn" class="warnbox" hidden></div>
-        <div class="drawwrap"><div class="drawing" id="drawing"></div><div class="zoom" role="group" aria-label="Zoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="0" style="padding:0 8px">Fit</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button></div></div>
+        <div class="drawwrap"><div class="drawing" id="drawing"></div><div class="zoom" role="group" aria-label="Undo and zoom"><button type="button" class="hs" id="btnUndo" aria-label="Undo" title="Undo (Ctrl + Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4"/></svg></button><button type="button" class="hs" id="btnRedo" aria-label="Redo" title="Redo (Ctrl + Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h4"/></svg></button><i></i><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="0" style="padding:0 8px">Fit</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button></div></div>
         <div class="candbox"><span class="lbl">Row directions compared</span><div class="cands" id="cands" style="margin-top:6px"></div></div>
       </div>
       <div class="tablecard">
@@ -890,6 +891,7 @@ function schedule(){clearTimeout(computeTimer);computeTimer=setTimeout(compute,1
 
 var lastWarn=[],statList=[],statPrev=[],sendStats=null,keepPaper=false;
 function renderAll(warn){
+  histSoon();
   lastWarn=warn||[];
   var ex=current.ex,L=current.L,S=current.S;
   var w=$('#warn');if(warn&&warn.length){w.hidden=false;w.textContent=warn.join(' ')}else w.hidden=true;
@@ -1068,10 +1070,11 @@ $('#drawing').addEventListener('pointermove',function(e){if(!ink||e.pointerId!==
   var ev=e.getCoalescedEvents?e.getCoalescedEvents():[];(ev.length?ev:[e]).forEach(function(q){var p=paperPoint(q);if(dist(p,ink.pts[ink.pts.length-1])>1.5)ink.pts.push(p)});ink.el.setAttribute('d',strokePath(ink.pts))});
 function inkUp(e){if(!ink||e.pointerId!==ink.id)return;var t=ink.pts;ink=null;
   if(t.length<3){renderPaper();return}
-  strokes.push(t);var P=chainStrokes(strokes),L=0;for(var i=1;i<P.length;i++)L+=dist(P[i],P[i-1]);
+  strokes.push(t);histSoon();var P=chainStrokes(strokes),L=0;for(var i=1;i<P.length;i++)L+=dist(P[i],P[i-1]);
   if(L>260&&dist(P[0],P[P.length-1])<Math.max(22,L*0.045))finishSketch(true)} // outline closed: move on by itself
 window.addEventListener('pointerup',inkUp);window.addEventListener('pointercancel',inkUp);
 function skDo(a){
+  histSoon();
   if(a==='undo'){strokes.pop();renderPaper()}
   else if(a==='clear'){strokes=[];renderPaper()}
   else if(a==='done')finishSketch();
@@ -1084,6 +1087,32 @@ $('#drawing').addEventListener('input',function(e){var i=e.target.dataset.len;if
 $('#drawing').addEventListener('keydown',function(e){if(e.key!=='Enter'||e.target.dataset.len==null)return;var n=$('[data-len="'+(+e.target.dataset.len+1)+'"]');if(n)n.focus();else skDo('plan')});
 $('#skSizes').addEventListener('click',function(){setPhase('size')});$('#skRedraw').addEventListener('click',function(){skDo('redraw')});
 $('#skDiag').addEventListener('input',function(e){state.sketch.diag=num(e.target.value,0,9000,0);state.chosen=null;markDirty();if(phase==='plan')schedule();else sizeHints()});
+
+/* undo and redo: every finished change is kept, up to 80 steps back */
+var hist=[],histAt=-1,histTimer=null,HK=['name','mode','preset','walk','verts','sketch','settings','chosen','costs'];
+function histNow(){var o={ph:phase,st:strokes};HK.forEach(function(k){o[k]=state[k]});return JSON.stringify(o)}
+function histSoon(){clearTimeout(histTimer);histTimer=setTimeout(histSave,350)}
+function histSave(){clearTimeout(histTimer);if(drag||ink||pd){histSoon();return}
+  var j=histNow();if(j!==hist[histAt]){hist.length=histAt+1;hist.push(j);if(hist.length>81)hist.shift();histAt=hist.length-1}histUI()}
+function histUI(){$('#btnUndo').disabled=histAt<1;$('#btnRedo').disabled=histAt>=hist.length-1}
+function histReset(){hist=[];histAt=-1;histSoon()}
+function histGo(by){
+  if(drag||ink||pd)return;histSave();var j=hist[histAt+by];if(!j)return;histAt+=by;
+  var o=JSON.parse(j),was=[document,PD].map(function(d){var a=d.activeElement;return a&&/INPUT|SELECT/.test(a.tagName)?a:null}).filter(Boolean)[0],id=was&&was.id;
+  clearTimeout(computeTimer);HK.forEach(function(k){state[k]=o[k]});phase=o.ph;strokes=o.st;drawSel=-1;moves=[];
+  $('#plotName').value=state.name;
+  $$('#modeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===state.mode)});
+  ['preset','walk','draw','sketch'].forEach(function(k){$('#m-'+k).hidden=k!==state.mode});
+  if(state.mode==='preset')renderPresetEditor();if(state.mode==='walk')renderWalkEditor();if(state.mode==='draw')renderDrawEditor();
+  sketchUI();renderSettings();markDirty();compute();fillCosts();
+  if(id){var el=$('#'+id);if(el)el.focus({preventScroll:true})}
+  clearTimeout(histTimer);hist[histAt]=histNow();histUI()}
+function histKey(e){
+  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;var k=(e.key||'').toLowerCase(),by=k==='z'?(e.shiftKey?1:-1):k==='y'?1:0;
+  if(!by||e.target.id==='plotName')return; // in the name box the browser's own undo works
+  e.preventDefault();histGo(by)}
+document.addEventListener('keydown',histKey);
+$('#btnUndo').addEventListener('click',function(){histGo(-1)});$('#btnRedo').addEventListener('click',function(){histGo(1)});
 
 /* draw-mode pointer editing */
 var drag=null;
@@ -1108,7 +1137,7 @@ $('#btnTheme').addEventListener('click',function(){var t=document.documentElemen
 
 /* ------------------------------------------------------------------ saving (db) */
 var db=null,dirty=false,saving=false,saved=[];
-function markDirty(){dirty=true;setStatus(state.id?'Unsaved changes':'Not saved','warn')}
+function markDirty(){histSoon();dirty=true;setStatus(state.id?'Unsaved changes':'Not saved','warn')}
 function setStatus(t,c){var s=$('#saveStatus');s.textContent=t;s.className='status'+(c?' '+c:'')}
 function snapshot(){
   var L=current.L;
@@ -1161,7 +1190,7 @@ function applyPlan(raw,id){
   if(state.mode==='preset')renderPresetEditor();if(state.mode==='walk')renderWalkEditor();if(state.mode==='draw'){drawSel=-1;renderDrawEditor()}
   phase='plan';if(state.mode==='sketch'&&!sizeSketch(state.sketch).verts.length)phase=state.sketch?'size':'pen';strokes=[];sketchUI();
   renderSettings();dirty=!id;setStatus(id?'Saved':'Not saved',id?'ok':'');compute();fillCosts();renderSaved();
-  $('[data-tab="shape"]').click();
+  histReset();$('[data-tab="shape"]').click();
   toast('Opened “'+state.name+'”');
 }
 var pendingDel=null;
@@ -1186,7 +1215,7 @@ $('#btnSave').addEventListener('click',function(){save(false)});
 $('#btnSaveAs').addEventListener('click',function(){save(true)});
 $('#btnNew').addEventListener('click',function(){if(dirty&&!confirmLeave())return;
   state.id=null;state.name='New plot';$('#plotName').value=state.name;state.mode='preset';state.preset={type:'rect',p:{W:90,H:80},mirror:false};state.chosen=null;state.costs={};state.sketch=null;fillCosts();
-  setMode('preset');setStatus('Not saved');renderSaved();$('#plotName').focus();$('#plotName').select()});
+  setMode('preset');setStatus('Not saved');histReset();renderSaved();$('#plotName').focus();$('#plotName').select()});
 
 (function initLocalStore(){
   // Plots are kept in this browser's local storage. Export / Import moves them between devices.
@@ -1299,6 +1328,7 @@ if(EMBED){
     panel.classList.toggle('tight',on&&room<560);fitDrawing(on?room:0);sendH(true)};
   window.orchardPanel=function(w){if(pf)return;pf=w;var d=w.document,r=d.documentElement;r.className='embed inpanel';r.setAttribute('data-theme',document.documentElement.getAttribute('data-theme'));
     document.querySelectorAll('head style,head link[rel="stylesheet"]').forEach(function(n){d.head.appendChild(d.importNode(n,true))});
+    d.addEventListener('keydown',histKey);
     d.addEventListener('pointerdown',function(e){lastY=e.clientY+Math.max(0,seen)},true);split()};
   var seen=0;new MutationObserver(function(){if(hold)sendH()}).observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
   window.addEventListener('resize',split);
