@@ -89,18 +89,22 @@ button,input,select{font:inherit;color:inherit}
 .pbody{padding:16px;display:grid;gap:14px}
 /* computers: the settings stay beside the drawing while the page scrolls; long tabs scroll inside the panel */
 @media(min-width:981px){
-  .panel.pinned,html:not(.embed) .panel{display:flex;flex-direction:column;max-height:var(--room,calc(100vh - 92px))}
-  html:not(.embed) .panel{position:sticky;top:80px}
-  .panel.pinned{will-change:transform;transition:transform .16s ease-out}
-  .panel .tabs{flex:none;padding:10px 8px 8px}.panel .tabs svg{width:40px;height:40px;padding:10px;margin-bottom:5px;border-radius:14px}
-  .panel .pbody{min-height:0;overflow-y:auto;scrollbar-width:thin;padding:10px 14px 12px;gap:10px}
-  .panel .preset{padding:8px 4px;gap:3px;border-radius:15px;align-content:center}.panel .preset svg{width:50px;height:32px}
-  .panel .f input,.panel .f select{padding-block:9px}
-  .pinned.tight .tabs{padding:8px 8px 6px}.pinned.tight .tabs svg{width:36px;height:36px;padding:9px;margin-bottom:4px}
-  .pinned.tight .pbody{padding-block:8px 10px;gap:8px}.pinned.tight .mpane{gap:8px}.pinned.tight .seg button{padding-block:5px}
-  .pinned.tight .preset{padding:6px 2px;gap:2px;font-size:12px;letter-spacing:-.01em;white-space:nowrap}.pinned.tight .preset svg{width:44px;height:26px}
-  .pinned.tight .f{gap:3px}.pinned.tight .fields{gap:8px 12px}.pinned.tight .f input,.pinned.tight .f select{padding-block:7px}
+html:not(.embed) .panel{display:flex;flex-direction:column;position:sticky;top:80px;max-height:calc(100vh - 92px)}
+html:not(.embed) .panel .tabs{flex:none;padding:10px 8px 8px}html:not(.embed) .panel .tabs svg{width:40px;height:40px;padding:10px;margin-bottom:5px;border-radius:14px}
+html:not(.embed) .panel .pbody{min-height:0;overflow-y:auto;scrollbar-width:thin;padding:10px 14px 12px;gap:10px}
+html:not(.embed) .panel .preset{padding:8px 4px;gap:3px;border-radius:15px;align-content:center}html:not(.embed) .panel .preset svg{width:50px;height:32px}
+html:not(.embed) .panel .f input,html:not(.embed) .panel .f select{padding-block:9px}
 }
+/* on the website the panel sits in its own frame, which the page itself keeps in view */
+.inpanel,.inpanel body{margin:0;overflow:hidden;background:var(--bg)}.inpanel .panel{display:flex;flex-direction:column;margin:2px 14px 14px 2px;max-height:calc(100vh - 16px)}
+.inpanel .panel .tabs{flex:none;padding:10px 8px 8px}.inpanel .panel .tabs svg{width:40px;height:40px;padding:10px;margin-bottom:5px;border-radius:14px}
+.inpanel .panel .pbody{min-height:0;overflow-y:auto;scrollbar-width:thin;padding:10px 14px 12px;gap:10px}
+.inpanel .panel .preset{padding:8px 4px;gap:3px;border-radius:15px;align-content:center}.inpanel .panel .preset svg{width:50px;height:32px}
+.inpanel .panel .f input,.inpanel .panel .f select{padding-block:9px}
+.inpanel .tight .tabs{padding:8px 8px 6px}.inpanel .tight .tabs svg{width:36px;height:36px;padding:9px;margin-bottom:4px}
+.inpanel .tight .pbody{padding-block:8px 10px;gap:8px}.inpanel .tight .mpane{gap:8px}.inpanel .tight .seg button{padding-block:5px}
+.inpanel .tight .preset{padding:6px 2px;gap:2px;font-size:12px;letter-spacing:-.01em;white-space:nowrap}.inpanel .tight .preset svg{width:44px;height:26px}
+.inpanel .tight .f{gap:3px}.inpanel .tight .fields{gap:8px 12px}.inpanel .tight .f input,.inpanel .tight .f select{padding-block:7px}
 .mpane{display:grid;gap:12px}#presetFields,#pMirror{margin:0}
 .cost input::placeholder{font-size:12px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--soft);padding:4px;border-radius:14px}
@@ -367,7 +371,9 @@ tfoot td{font-weight:600;border-bottom:0}
 <script>
 (function(){
 'use strict';
-var $=function(s){return document.querySelector(s)};
+var PD=document; // where the settings panel lives: this page, or its own frame on the website
+var $=function(s){return document.querySelector(s)||(PD!==document?PD.querySelector(s):null)};
+var $$=function(s){var a=[].slice.call(document.querySelectorAll(s));return PD!==document?a.concat([].slice.call(PD.querySelectorAll(s))):a};
 var KANAL=5445;
 var DEG=Math.PI/180;
 var round=function(v,d){var m=Math.pow(10,d==null?2:d);return Math.round(v*m)/m};
@@ -702,8 +708,8 @@ function paintPaper(refit,shape){
     box=placeBoxes(S,side,sh.v.map(function(q,i){return at[i]}),boxAt);
     box.forEach(function(c,i){var p=side[i].p,gx=Math.max(0,Math.abs(c[0]-p[0])-BW/2),gy=Math.max(0,Math.abs(c[1]-p[1])-BH/2);if(Math.hypot(gx,gy)>15)lead+='<path d="M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'L'+c[0].toFixed(1)+' '+c[1].toFixed(1)+'"/>'})}
   boxAt=box;$('#pLead').innerHTML=lead;
-  document.querySelectorAll('#drawing [data-cn]').forEach(function(g){var c=at[g.dataset.cn];g.setAttribute('transform','translate('+c[0].toFixed(1)+' '+c[1].toFixed(1)+')')});
-  document.querySelectorAll('#drawing .sz').forEach(function(l,i){l.style.left=(box[i][0]/PW*100).toFixed(2)+'%';l.style.top=(box[i][1]/PH*100).toFixed(2)+'%'});
+  $$('#drawing [data-cn]').forEach(function(g){var c=at[g.dataset.cn];g.setAttribute('transform','translate('+c[0].toFixed(1)+' '+c[1].toFixed(1)+')')});
+  $$('#drawing .sz').forEach(function(l,i){l.style.left=(box[i][0]/PW*100).toFixed(2)+'%';l.style.top=(box[i][1]/PH*100).toFixed(2)+'%'});
   return at}
 function placeBoxes(S,side,marks,prev){ // next to its own side, outside the plot, never over a corner, the outline or another box
   var B=[],hw=BW/2,hh=BH/2,step=PW>520?8:6,cells=[],out=[];
@@ -744,26 +750,26 @@ document.addEventListener('pointermove',function(e){if(!pd||e.pointerId!==pd.ptr
     [pr,i].forEach(function(j){if(sh.known&&sk.pts[j].len>0)set(j,D(v,j,(j+1)%n))});
     if(sh.known&&sk.diag>0&&n>3&&(i===0||i===2)){sk.diag=Math.round(D(v,0,2)*2)/2;var di=$('#skDiag');if(di)di.value=sk.diag}
     v.forEach(function(q,j){sk.pts[j].x=q.x;sk.pts[j].y=q.y;sk.pts[j].b=q.b});pd.moved=true;paintPaper(false,{v:v})}
-  document.querySelectorAll('[data-len]').forEach(function(t){t.value=sk.pts[+t.dataset.len].len||''});sizeHints()});
+  $$('[data-len]').forEach(function(t){t.value=sk.pts[+t.dataset.len].len||''});sizeHints()});
 function cornerUp(e){if(!pd||e.pointerId!==pd.ptr)return;var p=pd;pd=null;p.g.classList.remove('on');if(!p.moved)return;
   var q=state.sketch.pts,mx=1e9,my=1e9;if(!state.sketch.round){q.forEach(function(a){mx=Math.min(mx,a.x);my=Math.min(my,a.y)});q.forEach(function(a){a.x=round(a.x-mx,3);a.y=round(a.y-my,3);a.b=round(a.b,3)})}
   moves.push(p.was);if(moves.length>30)moves.shift();paintPaper(true);sizeHints();sketchChanged()}
 document.addEventListener('pointerup',cornerUp);document.addEventListener('pointercancel',cornerUp);
 document.addEventListener('click',function(e){if(e.target.id!=='skBack'||!moves.length)return;var o=JSON.parse(moves.pop()),sk=state.sketch;Object.keys(o).forEach(function(k){sk[k]=o[k]});var di=$('#skDiag');if(di)di.value=sk.diag||'';
-  document.querySelectorAll('[data-len]').forEach(function(t){t.value=sk.pts[+t.dataset.len].len||''});paintPaper(true);sizeHints();sketchChanged()});
+  $$('[data-len]').forEach(function(t){t.value=sk.pts[+t.dataset.len].len||''});paintPaper(true);sizeHints();sketchChanged()});
 document.addEventListener('input',function(e){if(e.target.dataset&&e.target.dataset.len!=null){moves.length=0}});
 document.addEventListener('focusout',function(e){if(!e.target.dataset||e.target.dataset.len==null)return; // finished writing: redraw to scale
   setTimeout(function(){var a=document.activeElement;if(!pd&&!(a&&a.dataset&&a.dataset.len!=null))paintPaper(true)},250)});
 function sizeHints(){
   var sk=state.sketch,r=sizeSketch(sk),cv=sk.pts.some(function(q){return q.b});
-  document.querySelectorAll('[data-len]').forEach(function(i){i.placeholder=r.lens.length?'~'+fmt(round(r.lens[+i.dataset.len],0)):'?'});
+  $$('[data-len]').forEach(function(i){i.placeholder=r.lens.length?'~'+fmt(round(r.lens[+i.dataset.len],0)):'?'});
   var u=$('#skBack');if(u)u.hidden=!moves.length;
   var n=$('#skNote');if(n)n.textContent=sk.round?'Measure straight across the middle of the plot, both ways. For a true circle, one measurement is enough. Drag the arrows to change the size.':(r.lens.length?(r.off>0.01?sketchWarn:'Sides marked ~ are estimated from your sketch.'):'Write the length of each side in feet. One is enough to start; more makes it accurate.')+(cv?' For a curved side, measure straight from corner to corner.':'')+(sk.round?'':' Drag a numbered corner to move it.');
 }
 var sketchWarn='These lengths can’t join up into a closed plot. Check the measurements.';
 function sketchChanged(){state.chosen=null;markDirty();clearTimeout(computeTimer);keepPaper=true;compute();keepPaper=false}
 function setPhase(ph){phase=ph;sketchUI();compute();
-  if(ph==='size'){var f=document.querySelector('[data-len]');if(f&&!('ontouchstart' in window))f.focus({preventScroll:true})}}
+  if(ph==='size'){var f=$('[data-len]');if(f&&!('ontouchstart' in window))f.focus({preventScroll:true})}}
 function sketchUI(){
   var on=state.mode==='sketch',has=on&&!!state.sketch;
   $('.res').classList.toggle('papering',on&&phase!=='plan');$('.res').classList.toggle('drawing-first',on||state.mode==='draw');
@@ -897,7 +903,7 @@ function renderAll(warn){
   $('#cands').innerHTML=current.cands.map(function(c,i){return '<button type="button" class="cand'+(i===0?' best':'')+'" aria-pressed="'+(Math.abs(c.theta-current.pickTheta)<0.05)+'" data-theta="'+c.theta+'"><b>'+c.L.total+'</b><span>'+esc(c.label)+'</span></button>'}).join('')||'<span class="hint">Nothing to compare yet.</span>';
   // table
   renderTable();renderCosts();
-  document.querySelectorAll('[data-prof]').forEach(function(b){var p=PROFILES[b.dataset.prof];b.setAttribute('aria-pressed',!!S&&p.row===S.row&&p.plant===S.plant)});
+  $$('[data-prof]').forEach(function(b){var p=PROFILES[b.dataset.prof];b.setAttribute('aria-pressed',!!S&&p.row===S.row&&p.plant===S.plant)});
 }
 /* quantities and costs */
 var COSTS=[['tree','Trees','each'],['pole','Poles','each'],['anchor','Anchors','each'],['wire','Trellis wire','per ft'],['cross','Cross wire','per ft'],['net','Hail net','per sq ft'],['other','Labour and other','lump sum']];
@@ -920,7 +926,7 @@ function renderCosts(){
   $('#costTotal').innerHTML='<span>Estimated total</span><b>₹'+inr(tot)+'</b>'+(tot&&k?'<small>₹'+inr(tot/k)+' per kanal</small>':'');
 }
 function fillCosts(){var c=state.costs;$('#cStrands').value=strands();$('#cSpare').value=c.spare||0;renderCosts();
-  document.querySelectorAll('[data-c]').forEach(function(i){i.value=c[i.dataset.c]?c[i.dataset.c]:''})}
+  $$('[data-c]').forEach(function(i){i.value=c[i.dataset.c]?c[i.dataset.c]:''})}
 function rowsForTable(){
   var L=current.L,S=current.S;if(!L)return [];
   var pl=S.plant,ph=L.ph,th=L.theta*DEG;
@@ -980,7 +986,7 @@ function setMode(m){
   if(m==='walk'&&state.mode!=='walk') state.walk=closeWalk(v);
   if(m==='draw'&&state.mode!=='draw') state.verts=v.map(function(q){return {x:q.x,y:q.y,b:q.b||0}});
   state.mode=m;state.chosen=null;if(m==='sketch'){phase=state.sketch?'plan':'pen';strokes=[]}
-  document.querySelectorAll('#modeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===m)});
+  $$('#modeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===m)});
   ['preset','walk','draw','sketch'].forEach(function(k){$('#m-'+k).hidden=k!==m});
   if(m==='preset')renderPresetEditor();if(m==='walk')renderWalkEditor();if(m==='draw'){drawSel=-1;renderDrawEditor()}
   sketchUI();markDirty();compute();
@@ -1002,8 +1008,8 @@ function renderSettings(){
 var PROFILES={uhd93:{row:9,plant:3.25},uhd103:{row:10,plant:3},hd108:{row:10,plant:8},hd88:{row:8,plant:8}};
 
 /* ------------------------------------------------------------------ events */
-document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){
-  document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b)});
+$$('.tabs button').forEach(function(b){b.addEventListener('click',function(){
+  $$('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b)});
   ['shape','spacing','costs','saved'].forEach(function(k){$('#pane-'+k).hidden=k!==b.dataset.tab});
 })});
 $('#modeSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setMode(b.dataset.mode)});
@@ -1028,7 +1034,7 @@ $('#sAnchors').addEventListener('change',function(e){state.settings.anchors=e.ta
 $('#sTreeGap').addEventListener('change',function(e){state.settings.treeGap=e.target.checked;markDirty();compute()});
 $('#sOrient').addEventListener('change',function(e){state.settings.orient=e.target.value;state.chosen=null;renderSettings();markDirty();compute()});
 $('#sFlip').addEventListener('change',function(e){state.settings.flip=e.target.checked;state.chosen=null;markDirty();compute()});
-document.querySelectorAll('[data-prof]').forEach(function(b){b.addEventListener('click',function(){Object.assign(state.settings,PROFILES[b.dataset.prof]);renderSettings();state.chosen=null;markDirty();compute();toast('Spacing set to '+b.textContent)})});
+$$('[data-prof]').forEach(function(b){b.addEventListener('click',function(){Object.assign(state.settings,PROFILES[b.dataset.prof]);renderSettings();state.chosen=null;markDirty();compute();toast('Spacing set to '+b.textContent)})});
 $('#cands').addEventListener('click',function(e){var b=e.target.closest('[data-theta]');if(!b)return;state.chosen=+b.dataset.theta;markDirty();compute()});
 $('#plotName').addEventListener('input',function(e){state.name=e.target.value;markDirty()});
 
@@ -1037,7 +1043,7 @@ $('#pane-costs').addEventListener('input',function(e){var t=e.target,k=t.dataset
 
 /* zoom */
 var zoom=1;
-document.querySelector('.zoom').addEventListener('click',function(e){var b=e.target.closest('[data-zoom]');if(!b)return;var d=$('#drawing'),z=+b.dataset.zoom,old=zoom;
+$('.zoom').addEventListener('click',function(e){var b=e.target.closest('[data-zoom]');if(!b)return;var d=$('#drawing'),z=+b.dataset.zoom,old=zoom;
   zoom=z?Math.min(4,Math.max(1,zoom+z*0.5)):1;var cx=(d.scrollLeft+d.clientWidth/2)/old,cy=(d.scrollTop+d.clientHeight/2)/old;
   d.style.setProperty('--z',zoom);d.classList.toggle('zoomed',zoom>1);d.scrollLeft=cx*zoom-d.clientWidth/2;d.scrollTop=cy*zoom-d.clientHeight/2});
 
@@ -1063,9 +1069,9 @@ function skDo(a){
   else if(a==='plan'){if(!sizeSketch(state.sketch).verts.length){toast('Write the length of at least one side.');return}setPhase('plan')}}
 $('#drawing').addEventListener('click',function(e){var b=e.target.closest('[data-sk]');if(b)skDo(b.dataset.sk)});
 $('#drawing').addEventListener('input',function(e){var i=e.target.dataset.len;if(i==null)return;var sp=state.sketch.pts,lv=num(e.target.value,0,5000,0);sp[+i].len=lv;
-  if(sp.length===2&&!state.sketch.round){sp[1-i].len=lv;document.querySelector('[data-len="'+(1-i)+'"]').value=e.target.value} // both sides share the same two corners
+  if(sp.length===2&&!state.sketch.round){sp[1-i].len=lv;$('[data-len="'+(1-i)+'"]').value=e.target.value} // both sides share the same two corners
   state.chosen=null;markDirty();sizeHints();clearTimeout(computeTimer);computeTimer=setTimeout(function(){keepPaper=phase==='size';compute();keepPaper=false},200)});
-$('#drawing').addEventListener('keydown',function(e){if(e.key!=='Enter'||e.target.dataset.len==null)return;var n=document.querySelector('[data-len="'+(+e.target.dataset.len+1)+'"]');if(n)n.focus();else skDo('plan')});
+$('#drawing').addEventListener('keydown',function(e){if(e.key!=='Enter'||e.target.dataset.len==null)return;var n=$('[data-len="'+(+e.target.dataset.len+1)+'"]');if(n)n.focus();else skDo('plan')});
 $('#skSizes').addEventListener('click',function(){setPhase('size')});$('#skRedraw').addEventListener('click',function(){skDo('redraw')});
 $('#skDiag').addEventListener('input',function(e){state.sketch.diag=num(e.target.value,0,9000,0);state.chosen=null;markDirty();if(phase==='plan')schedule();else sizeHints()});
 
@@ -1087,7 +1093,7 @@ $('#drawing').addEventListener('pointermove',function(e){if(!drag)return;var p=s
   var ex=expand(state.verts);$('#drawing').innerHTML=buildSVG(ex,null,current.S,themeColors(),{edit:true,verts:state.verts,sel:drawSel,sideNums:true})});
 window.addEventListener('pointerup',function(){if(!drag)return;var moved=drag.moved;drag=null;if(moved){state.chosen=null;markDirty();renderDrawEditor();compute()}});
 document.addEventListener('keydown',function(e){if(state.mode==='draw'&&drawSel>=0&&(e.key==='Delete'||e.key==='Backspace')&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){state.verts.splice(drawSel,1);drawSel=-1;renderDrawEditor();markDirty();compute()}});
-function setTheme(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');renderAll(lastWarn)}
+function setTheme(t){[document,PD].forEach(function(d){d.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')});renderAll(lastWarn)}
 $('#btnTheme').addEventListener('click',function(){var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';try{localStorage.setItem('orchard-planner.theme',t)}catch(_){}setTheme(t)});
 
 /* ------------------------------------------------------------------ saving (db) */
@@ -1140,12 +1146,12 @@ function applyPlan(raw,id){
   state.preset=p.preset||state.preset;state.walk=p.walk||null;state.verts=p.verts||[];state.chosen=p.chosen!=null?p.chosen:null;
   state.mode=p.mode||'draw';
   if(state.mode==='walk'&&!state.walk) state.walk=closeWalk(state.verts);
-  document.querySelectorAll('#modeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===state.mode)});
+  $$('#modeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===state.mode)});
   ['preset','walk','draw','sketch'].forEach(function(k){$('#m-'+k).hidden=k!==state.mode});
   if(state.mode==='preset')renderPresetEditor();if(state.mode==='walk')renderWalkEditor();if(state.mode==='draw'){drawSel=-1;renderDrawEditor()}
   phase='plan';if(state.mode==='sketch'&&!sizeSketch(state.sketch).verts.length)phase=state.sketch?'size':'pen';strokes=[];sketchUI();
   renderSettings();dirty=!id;setStatus(id?'Saved':'Not saved',id?'ok':'');compute();fillCosts();renderSaved();
-  document.querySelector('[data-tab="shape"]').click();
+  $('[data-tab="shape"]').click();
   toast('Opened “'+state.name+'”');
 }
 var pendingDel=null;
@@ -1268,19 +1274,32 @@ openHash(location.hash);window.addEventListener('hashchange',function(){openHash
 /* ------------------------------------------------------------------ talking to the page this is embedded in */
 if(EMBED){
   // Only irfanrashid.com may set the theme or open a plan. The planner sends out its height and the summary numbers.
+  var hold=null;
   var HOST=/^https:\/\/(www\.)?irfanrashid\.com$/,lastH=0;
-  var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);if(force||h!==lastH){lastH=h;parent.postMessage({orchardPlanner:1,height:h,stats:$('#stats').hidden?[]:statList,statsEnd:Math.round($('#stats').getBoundingClientRect().bottom+window.scrollY)},'*')}};
-  // the page says where its visible part starts (pin) and how tall it is (room); the settings panel follows
-  var pin=null,room=0,follow=function(){if(pin===null)return;var p=$('.panel'),m=$('.main'),on=innerWidth>980&&room>=320;p.classList.toggle('pinned',on);p.classList.toggle('tight',room<560);
-    if(!on){p.style.transform='';return}
-    p.style.setProperty('--room',room+'px');var top=m.getBoundingClientRect().top+window.scrollY,y=Math.round(Math.max(0,Math.min(pin-top,m.offsetHeight-p.offsetHeight)));p.style.transform=y?'translateY('+y+'px)':''};
+  var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);var sd=hold?side():null,ky=h+JSON.stringify(sd);if(hold)h=Math.ceil($('.app').getBoundingClientRect().height);if(force||ky!==lastH){lastH=ky;parent.postMessage({orchardPlanner:1,height:h,panel:sd,stats:$('#stats').hidden?[]:statList,statsEnd:Math.round($('#stats').getBoundingClientRect().bottom+window.scrollY)},'*')}};
+  // the page opens a second frame for the settings panel and says how much height it has (room)
+  var panel=$('.panel'),pf=null,room=0;
+  var side=function(){var b=[].filter.call(panel.querySelectorAll('.pbody'),function(x){return !x.hidden})[0],h=panel.querySelector('.tabs').offsetHeight+(b?b.scrollHeight:0)+18,m=$('.main');
+    if(m.style.minHeight!==h+'px')m.style.minHeight=h+'px';
+    var r=hold.getBoundingClientRect(),q=m.getBoundingClientRect(),y=window.scrollY;return {x:Math.round(r.left-2),w:Math.round(r.width+16),top:Math.round(q.top+y-2),bottom:Math.round(q.bottom+y+12),h:h}};
+  var split=function(){var on=!!pf&&innerWidth>980&&room>=320;
+    if(on&&!hold){hold=document.createElement('div');panel.replaceWith(hold);pf.document.body.appendChild(panel);PD=pf.document}
+    else if(!on&&hold){hold.replaceWith(panel);hold=null;PD=document;$('.main').style.minHeight=''}
+    panel.classList.toggle('tight',on&&room<560);sendH(true)};
+  window.orchardPanel=function(w){if(pf)return;pf=w;var d=w.document,r=d.documentElement;r.className='embed inpanel';r.setAttribute('data-theme',document.documentElement.getAttribute('data-theme'));
+    document.querySelectorAll('head style,head link[rel="stylesheet"]').forEach(function(n){d.head.appendChild(d.importNode(n,true))});
+    d.addEventListener('pointerdown',function(e){lastY=e.clientY+Math.max(0,seen)},true);split()};
+  var seen=0;new MutationObserver(function(){if(hold)sendH()}).observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('resize',split);
+  for(var fi=0;fi<parent.length;fi++)try{if(parent[fi].orchardReady)window.orchardPanel(parent[fi])}catch(_){}
   window.addEventListener('message',function(e){var d=e.data;if(!HOST.test(e.origin)||!d||d.orchardHost!==1)return;
-    if(Number.isFinite(d.pin)&&Number.isFinite(d.room)){pin=d.pin;room=Math.round(d.room);follow();return}
+    if(Number.isFinite(d.pin))return;
+    if(Number.isFinite(d.room)){seen=+d.seen||0;if(room!==d.room){room=d.room;split()}return}
     document.documentElement.classList.add('fitted');
     if(d.theme&&d.theme!==document.documentElement.getAttribute('data-theme'))setTheme(d.theme);
     pageUrl=e.origin+'/orchard-planner/';if(typeof d.hash==='string')openHash(d.hash);sendH(true)});
   sendStats=function(){sendH(true)};
-  if(window.ResizeObserver){new ResizeObserver(function(){sendH()}).observe($('.app'));new ResizeObserver(follow).observe($('.main'));new ResizeObserver(follow).observe($('.panel'))}
+  if(window.ResizeObserver){new ResizeObserver(function(){sendH()}).observe($('.app'));new ResizeObserver(function(){if(hold)sendH()}).observe(panel)}
   sendH(true);
 }
 })();
