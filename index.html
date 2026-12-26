@@ -51,6 +51,7 @@ button,input,select{font:inherit;color:inherit}
 .brand svg{width:44px;height:44px}
 .embed #btnTheme{display:none}
 .embed .hero{display:none}
+.hostbar .stats{opacity:0} /* the website draws this bar itself, in the same place, so it can stay in view */
 /* OrchForm header: orchard photo, logo badge */
 .hero{position:relative;border-radius:var(--r);overflow:hidden;background:#14632B url(orchard.jpg) 50% 42%/cover;min-height:228px;display:grid;align-content:end;gap:12px;padding:20px;color:#fff;isolation:isolate}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(6,33,15,.12),rgba(6,33,15,.82))}
@@ -171,7 +172,7 @@ html:not(.embed) .panel .f input,html:not(.embed) .panel .f select{padding-block
 /* results */
 .res{display:grid;gap:14px}
 .stats{position:sticky;top:8px;z-index:6;display:grid;grid-template-columns:repeat(8,minmax(0,auto));background:var(--grad);color:#fff;border-radius:18px;overflow:hidden;box-shadow:0 6px 18px rgba(20,70,35,.12)}
-.stats div{padding:10px 13px;min-width:0;text-align:center}
+.stats div{padding:8px 13px;min-width:0;text-align:center}
 .stats b{display:block;font:800 17px/1.25 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
 .stats span{display:block;font-size:12.5px;line-height:1.3;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -188,6 +189,12 @@ html:not(.embed) .panel .f input,html:not(.embed) .panel .f select{padding-block
 .drawing svg{display:block;width:100%;height:auto;max-height:760px}
 .drawing.zoomed svg{width:calc(var(--z)*100%);max-height:none}
 .drawing.edit svg{touch-action:none}
+/* computers: the whole layout fits on one screen */
+.main>*,.canvas,.canvas>*,.drawwrap{min-width:0}
+.drawwrap{position:relative}
+.drawing.fit{min-height:0;max-height:var(--fh)}.drawing.fit svg{width:auto;max-width:100%;max-height:none;margin:0 auto}
+.drawing.fit.zoomed svg{width:calc(var(--z)*var(--w));max-width:none}
+.drawing.fit+.zoom{position:absolute;right:0;bottom:0;margin:0;background:var(--card)}
 .zoom{width:max-content;margin:8px 0 0 auto;display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
 .zoom button{all:unset;cursor:pointer;min-width:34px;height:34px;text-align:center;border-radius:999px;font:700 14px/34px var(--btn);color:var(--ink2)}
 .zoom button:hover{background:var(--soft);color:var(--accent)}.zoom button:focus-visible{outline:2px solid var(--accent)}
@@ -666,7 +673,7 @@ function strokePath(t){return 'M'+t.map(function(q){return q[0].toFixed(1)+' '+q
 function paperSVG(inner){return '<svg viewBox="0 0 '+PW+' '+PH+'" role="img" aria-label="Sketch paper">'+paperLines()+inner+'</svg>'}
 function renderPaper(){
   var d=$('#drawing'),pc=getComputedStyle(d),w=(d.clientWidth||700)-(parseFloat(pc.paddingLeft)||0)-(parseFloat(pc.paddingRight)||0);d.classList.remove('edit','zoomed');d.classList.add('paper');
-  PW=Math.round(w);PH=Math.round(Math.max(380,Math.min(580,w*0.72)));
+  PW=Math.round(w);PH=Math.round(Math.max(380,Math.min(580,w*0.72)));if(fitH)PH=Math.min(PH,Math.max(330,fitH-60));
   if(phase==='pen'){
     d.innerHTML='<div class="sheet pen">'+paperSVG('<g id="ink" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">'+strokes.map(function(t){return '<path d="'+strokePath(t)+'"/>'}).join('')+'</g>')+
       '<div class="msg"'+(strokes.length?' hidden':'')+'><b>Draw your plot here</b><span>Go round the boundary in one line, or draw it side by side.</span></div></div>'+
@@ -682,6 +689,7 @@ function renderPaper(){
     '<div class="pbar"><p class="hint" id="skNote"></p><button class="btn sm" type="button" data-sk="redraw">Draw again</button><button class="btn sm" type="button" id="skBack" hidden>Undo move</button><button class="btn sm primary" type="button" data-sk="plan">Show layout</button></div>';
   paintPaper(true);sizeHints();
 }
+var fitH=0; // height the drawing may take on computers, 0 = no limit
 var CR=11,BW=84,BH=36,pv=null,pd=null,moves=[],boxAt=[]; // corner size, box size, paper view, corner being moved, undo list, box positions
 function paperShape(sk){ // the sketch as drawn, or to scale (1 unit = 1 ft) once the lengths are known and agree
   var r=sizeSketch(sk),known=r.verts.length>0;
@@ -898,7 +906,8 @@ function renderAll(warn){
   // drawing
   var d=$('#drawing'),paper=state.mode==='sketch'&&phase!=='plan';
   d.classList.toggle('edit',state.mode==='draw');
-  if(paper){if(!keepPaper)renderPaper()}else d.innerHTML=ex?buildSVG(ex,L,S,themeColors(),{edit:state.mode==='draw',verts:state.mode==='draw'?state.verts:null,sel:drawSel,sideNums:state.mode!=='preset'}):'';
+  if(paper){if(!keepPaper)renderPaper()}else d.innerHTML=ex?buildSVG(ex,L,S,themeColors(),{edit:state.mode==='draw',verts:state.mode==='draw'?state.verts:null,sel:drawSel,sideNums:state.mode!=='preset',maxH:fitH?fitH-118:0}):'';
+  d.classList.toggle('fit',!paper&&fitH>0);if(fitH){d.style.setProperty('--fh',fitH+'px');if(!paper&&view)d.style.setProperty('--w',Math.min(view.VW,d.clientWidth)+'px')}
   // candidates
   $('#cands').innerHTML=current.cands.map(function(c,i){return '<button type="button" class="cand'+(i===0?' best':'')+'" aria-pressed="'+(Math.abs(c.theta-current.pickTheta)<0.05)+'" data-theta="'+c.theta+'"><b>'+c.L.total+'</b><span>'+esc(c.label)+'</span></button>'}).join('')||'<span class="hint">Nothing to compare yet.</span>';
   // table
@@ -1043,6 +1052,7 @@ $('#pane-costs').addEventListener('input',function(e){var t=e.target,k=t.dataset
 
 /* zoom */
 var zoom=1;
+function fitDrawing(room){var h=innerWidth>980?Math.floor(room-$('.cbar').offsetHeight-46):0;h=h<300?0:Math.min(h,760);if(Math.abs(h-fitH)<3)return;fitH=h;renderAll(lastWarn)}
 $('.zoom').addEventListener('click',function(e){var b=e.target.closest('[data-zoom]');if(!b)return;var d=$('#drawing'),z=+b.dataset.zoom,old=zoom;
   zoom=z?Math.min(4,Math.max(1,zoom+z*0.5)):1;var cx=(d.scrollLeft+d.clientWidth/2)/old,cy=(d.scrollTop+d.clientHeight/2)/old;
   d.style.setProperty('--z',zoom);d.classList.toggle('zoomed',zoom>1);d.scrollLeft=cx*zoom-d.clientWidth/2;d.scrollTop=cy*zoom-d.clientHeight/2});
@@ -1090,7 +1100,7 @@ $('#drawing').addEventListener('pointerdown',function(e){
 });
 $('#drawing').addEventListener('pointermove',function(e){if(!drag)return;var p=svgPoint(e);if(!p)return;var q=state.verts[drag.i];if(q.x===p.x&&q.y===p.y)return;q.x=p.x;q.y=p.y;drag.moved=true;
   // light redraw: outline only while dragging
-  var ex=expand(state.verts);$('#drawing').innerHTML=buildSVG(ex,null,current.S,themeColors(),{edit:true,verts:state.verts,sel:drawSel,sideNums:true})});
+  var ex=expand(state.verts);$('#drawing').innerHTML=buildSVG(ex,null,current.S,themeColors(),{edit:true,verts:state.verts,sel:drawSel,sideNums:true,maxH:fitH?fitH-118:0})});
 window.addEventListener('pointerup',function(){if(!drag)return;var moved=drag.moved;drag=null;if(moved){state.chosen=null;markDirty();renderDrawEditor();compute()}});
 document.addEventListener('keydown',function(e){if(state.mode==='draw'&&drawSel>=0&&(e.key==='Delete'||e.key==='Backspace')&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){state.verts.splice(drawSel,1);drawSel=-1;renderDrawEditor();markDirty();compute()}});
 function setTheme(t){[document,PD].forEach(function(d){d.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')});renderAll(lastWarn)}
@@ -1272,11 +1282,12 @@ renderPresetEditor();renderSettings();compute();fillCosts();
 openHash(location.hash);window.addEventListener('hashchange',function(){openHash(location.hash)});
 
 /* ------------------------------------------------------------------ talking to the page this is embedded in */
+if(!EMBED){var fitWin=function(){fitDrawing(innerHeight-92)};fitWin();window.addEventListener('resize',fitWin)}
 if(EMBED){
   // Only irfanrashid.com may set the theme or open a plan. The planner sends out its height and the summary numbers.
   var hold=null;
   var HOST=/^https:\/\/(www\.)?irfanrashid\.com$/,lastH=0;
-  var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);var sd=hold?side():null,ky=h+JSON.stringify(sd);if(hold)h=Math.ceil($('.app').getBoundingClientRect().height);if(force||ky!==lastH){lastH=ky;parent.postMessage({orchardPlanner:1,height:h,panel:sd,stats:$('#stats').hidden?[]:statList,statsEnd:Math.round($('#stats').getBoundingClientRect().bottom+window.scrollY)},'*')}};
+  var sendH=function(force){var h=Math.ceil($('.app').getBoundingClientRect().height);var sd=hold?side():null,ky=h+JSON.stringify(sd);if(hold)h=Math.ceil($('.app').getBoundingClientRect().height);if(force||ky!==lastH){lastH=ky;parent.postMessage({orchardPlanner:1,height:h,panel:sd,stats:$('#stats').hidden?[]:statList,statsTop:Math.round($('#stats').getBoundingClientRect().top+window.scrollY),statsEnd:Math.round($('#stats').getBoundingClientRect().bottom+window.scrollY)},'*')}};
   // the page opens a second frame for the settings panel and says how much height it has (room)
   var panel=$('.panel'),pf=null,room=0;
   var side=function(){var b=[].filter.call(panel.querySelectorAll('.pbody'),function(x){return !x.hidden})[0],h=panel.querySelector('.tabs').offsetHeight+(b?b.scrollHeight:0)+18,m=$('.main');
@@ -1285,7 +1296,7 @@ if(EMBED){
   var split=function(){var on=!!pf&&innerWidth>980&&room>=320;
     if(on&&!hold){hold=document.createElement('div');panel.replaceWith(hold);pf.document.body.appendChild(panel);PD=pf.document}
     else if(!on&&hold){hold.replaceWith(panel);hold=null;PD=document;$('.main').style.minHeight=''}
-    panel.classList.toggle('tight',on&&room<560);sendH(true)};
+    panel.classList.toggle('tight',on&&room<560);fitDrawing(on?room:0);sendH(true)};
   window.orchardPanel=function(w){if(pf)return;pf=w;var d=w.document,r=d.documentElement;r.className='embed inpanel';r.setAttribute('data-theme',document.documentElement.getAttribute('data-theme'));
     document.querySelectorAll('head style,head link[rel="stylesheet"]').forEach(function(n){d.head.appendChild(d.importNode(n,true))});
     d.addEventListener('pointerdown',function(e){lastY=e.clientY+Math.max(0,seen)},true);split()};
@@ -1296,6 +1307,7 @@ if(EMBED){
     if(Number.isFinite(d.pin))return;
     if(Number.isFinite(d.room)){seen=+d.seen||0;if(room!==d.room){room=d.room;split()}return}
     document.documentElement.classList.add('fitted');
+    document.documentElement.classList.toggle('hostbar',d.bar===1);
     if(d.theme&&d.theme!==document.documentElement.getAttribute('data-theme'))setTheme(d.theme);
     pageUrl=e.origin+'/orchard-planner/';if(typeof d.hash==='string')openHash(d.hash);sendH(true)});
   sendStats=function(){sendH(true)};
