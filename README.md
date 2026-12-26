@@ -4,7 +4,7 @@
 
 Plan high-density (HD) and ultra-high-density (UHD) apple orchards in the browser. Enter a plot, and the planner draws a to-scale layout with every tree, trellis pole, anchor and hail-net cross wire, counts them, and gives you a row-by-row table for marking out in the field.
 
-It is one `index.html` file plus a header photo (`orchard.jpg`), with no build step and no server.
+It is one `index.html` file plus a header photo (`orchard.jpg`) and the photo reader (`photo.js`), with no build step and no server.
 
 ## Features
 
@@ -43,6 +43,10 @@ All distances are in feet. Row offsets in the table are measured from the plot e
 ## License
 
 Copyright © 2026 Irfan Rashid. All rights reserved. The source code may not be copied, modified or redistributed without written permission. See [LICENSE](LICENSE).
+
+## Layouts from a photo
+
+`photo.js` finds the plot outline in a photo of a paper drawing and reads the handwritten sizes. It runs in the browser and sends nothing anywhere. The small network inside it was trained on MNIST digits and open-licensed handwriting fonts. `example.jpg` is a made-up drawing for the "Try an example" button.
 
 ## Photo credit
 
